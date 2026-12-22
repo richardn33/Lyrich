@@ -70,6 +70,9 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 :root[data-theme="paper"]{--bg:#fff;--ink:#000;--dim:#333;--accent:#000;--panel:#fff;--line:#000;--chord:#000;color-scheme:light}
 #rtog{position:fixed;top:calc(.3rem + env(safe-area-inset-top,0px));right:.4rem;z-index:25;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.2rem .55rem;font:inherit;opacity:.9}
 #rbar{padding-right:3.4rem}
+.logo{display:block;flex:none;border-radius:22%}
+.brand{display:flex;align-items:center;gap:.6rem;font:600 1.5rem var(--serif);margin:.2rem 0 .8rem}
+@media (max-height:500px){header .logo{width:24px;height:24px}}
 :root[data-theme="black"]{--bg:#000;--ink:#fff;--dim:#c4c4c4;--accent:#fff;--panel:#000;--line:#8a8a8a;--chord:#fff;color-scheme:dark}
 #read.dark{color-scheme:dark}
 #read.dark,#read.dark #rbar,#read.dark #rstage,#read.dark #rbar button,#read.dark #rbar select,#read.dark #rtog{background:#000;color:#fff;border-color:#fff}
@@ -179,6 +182,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <body>
 <header>
   <button id="back" hidden>Library</button>
+  <img class="logo" src="icon-192.png" alt="" width="34" height="34">
   <h1 id="title">Lyrich</h1>
   <button id="theme" aria-label="Change colour theme">Theme: Auto</button>
   <div id="tools" hidden style="display:flex;gap:.4rem">
@@ -195,7 +199,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:00, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:05, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="imp" hidden>
@@ -242,6 +246,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div id="sstage"></div>
   </div>
   <div id="ed" hidden>
+    <p class="brand"><img class="logo" src="icon-192.png" alt="" width="44" height="44">Lyrich</p>
     <p class="empty">Paste your chart. Put chords on their own line above the lyric, or inline in square brackets such as [Am]. Section names like [Chorus] or Verse 1 stay as headings and are never listened for. Text pasted from Ultimate Guitar or similar sites is tidied automatically: markup such as [ch] and [tab] is removed and the chord spacing is kept. If a line is misread, start it with ^ to force a chord line or \ to force a lyric line. Start a line with ~ to mark it as a note that is shown but never sung.</p>
     <textarea id="txt" aria-label="Chart text"></textarea>
     <p><button id="save" class="go">Save chart</button></p>
