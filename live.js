@@ -2,7 +2,7 @@
    The link holds the key, so the relays can't read them. Each message is signed, so someone with the link can't send words of their own.
    All relays are used at once: if one fails, another carries on. One is on port 443, for strict Wi-Fi. */
 window.Live = (() => {
-  const RELAYS = window.LIVE_RELAYS || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://mqtt.eclipseprojects.io:443/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  const RELAYS = window.LIVE_RELAYS || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://mqtt.eclipseprojects.io:443/mqtt", "wss://test.mosquitto.org:8081/mqtt", "wss://public:public@public.cloud.shiftr.io", "wss://broker-cn.emqx.io:8084/mqtt"];
   const te = new TextEncoder(), td = new TextDecoder(), sub = crypto.subtle;
   const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const un64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
@@ -11,7 +11,9 @@ window.Live = (() => {
   const EC = { name: "ECDSA", namedCurve: "P-256" }, SIG = { name: "ECDSA", hash: "SHA-256" };
 
   // Just enough MQTT 3.1.1 over a WebSocket: connect, subscribe, publish, ping
-  function relay(url, { onMsg, topics = [], onState }) {
+  const nameOf = u => { const h = new URL(u).hostname; return /hivemq/.test(h) ? "HiveMQ" : /emqx-?cn|-cn\.emqx/.test(h) ? "EMQX 2" : /emqx/.test(h) ? "EMQX" : /eclipse/.test(h) ? "Eclipse" : /mosquitto/.test(h) ? "Mosquitto" : /shiftr/.test(h) ? "Shiftr" : h + ":" + new URL(u).port; };
+  function relay(full, { onMsg, topics = [], onState }) {
+    const at = new URL(full), user = at.username, pass = at.password; at.username = at.password = ""; const url = at.href; // a public login, where a relay asks for one
     let ws, ok = false, dead = false, wait = 1000, timer, ping, seen = 0;
     const str = s => { const b = te.encode(s); return join([b.length >> 8, b.length & 255], b); };
     const pack = (head, body) => { const l = []; let n = body.length; do { let d = n % 128; n = Math.floor(n / 128); l.push(n ? d | 128 : d); } while (n); return join([head], l, body); };
@@ -22,7 +24,7 @@ window.Live = (() => {
       let buf = new Uint8Array(0); const me = ws = new WebSocket(url, "mqtt");
       ws.binaryType = "arraybuffer"; seen = Date.now();
       const slow = setTimeout(() => { if (!ok && ws === me) me.close(); }, 9000);
-      ws.onopen = () => send(pack(0x10, join(str("MQTT"), [4, 2, 0, 40], str("ly" + b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[-_]/g, "x")))));
+      ws.onopen = () => send(pack(0x10, join(str("MQTT"), [4, user ? 0xC2 : 2, 0, 40], str("ly" + b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[-_]/g, "x")), ...(user ? [str(user), str(pass)] : []))));
       ws.onmessage = e => {
         seen = Date.now(); buf = join(buf, new Uint8Array(e.data));
         for (;;) {
@@ -63,7 +65,9 @@ window.Live = (() => {
       const sig = new Uint8Array(await sub.sign(SIG, prv, body)), box = new Uint8Array(await sub.encrypt({ name: "AES-GCM", iv }, aes, join(pub, sig, body)));
       last[kind] = join(iv, box); all.forEach(x => x.pub(r + "/" + kind, last[kind], true));
     }).catch(() => {});
-    return { send, of: RELAYS.length, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); x.close(); }); } };
+    // for anyone who joined late through a relay that does not keep the last message
+    const again = kind => q = q.then(() => { if (last[kind]) all.forEach(x => x.pub(r + "/" + kind, last[kind], true)); });
+    return { send, again, names: () => all.map((x, i) => [nameOf(RELAYS[i]), x.ok]), of: RELAYS.length, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); x.close(); }); } };
   }
   async function watch(code, on, onState) {
     const raw = un64(code); if (raw.length !== 24) throw new Error("link");

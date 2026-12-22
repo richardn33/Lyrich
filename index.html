@@ -238,7 +238,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button><button id="cleanbtn">Clean up the lyrics</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 13:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 13:15</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
@@ -266,6 +266,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <main id="castv" hidden>
   <div class="row"><button id="castgo" class="go">Start streaming</button></div>
   <p id="castst" class="empty" role="status"></p>
+  <p id="castrel" class="empty" style="font-size:.85rem"></p>
   <div class="row"><button id="castl">Lyrics only</button><button id="castc">Lyrics and chords</button></div>
   <p id="castwhich" class="empty" style="margin:0"></p>
   <div id="castqr" role="img"></div>
@@ -1782,7 +1783,7 @@ function setsImport(list){
   if(n)setsSave();return n;
 }
 /* Stream: the audience follows the full-screen lyrics on their own phones, at watch.html */
-let ROOM=null,cast=null,castSong="",castPos="",castN=0,castBeat=0,roomArm=0,castCh=false;
+let ROOM=null,cast=null,castSong="",castPos="",castN=0,castBeat=0,castFull=0,roomArm=0,castCh=false;
 try{ROOM=JSON.parse(localStorage.getItem("lib:room")||"null")}catch(e){}
 const roomSave=()=>{try{localStorage.setItem("lib:room",JSON.stringify(ROOM))}catch(e){}};
 const roomLink=()=>new URL("watch.html",location.href.split(/[?#]/)[0]).href+(castCh?"?chords":"")+"#"+ROOM.code;
@@ -1796,6 +1797,7 @@ function castTick(){
   const x=castNow(),key=x?SONGS[cur][2]+"|"+target+"|"+(data.chart||"").length:"",now=Date.now(),beat=now-castBeat>5000;
   if(x&&key!==castSong){castN=now;cast.send("song",{s:SONGS[cur][2]+"-"+castN,n0:castN,...x})}
   castSong=key;
+  if(x&&now-castFull>20000){castFull=now;cast.again("song")}
   const p={s:x?SONGS[cur][2]+"-"+castN:0,i:x?si:-1,d:$("#read").classList.contains("dark")?1:0},ps=JSON.stringify(p);
   if(ps!==castPos||beat){castPos=ps;castBeat=now;cast.send("pos",p)}
 }
@@ -1806,6 +1808,7 @@ function castShow(){
   $("#setlive").textContent=$("#livebtn").textContent;
   $("#rlive").textContent=on?"Stop streaming":"Stream";$("#rlivedot").hidden=!on;$("#rlivedot").textContent=up?"LIVE":"NO SIGNAL";
   $("#castgo").textContent=on?"Stop streaming":"Start streaming";
+  $("#castrel").textContent=on?"Relays: "+cast.names().map(([n,k])=>(k?"\u2713 ":"\u2717 ")+n).join(",  "):"";
   $("#castst").textContent=!on?"Not streaming.":up?"Streaming, through "+up+" of "+cast.of+" relays. "+(up>1?"":"Only one is working, so there is no spare. ")+"Open a song full screen and the words appear on everyone's phone.":"Trying to connect. Check this phone has a signal.";
 }
 async function castStart(){
