@@ -41,7 +41,9 @@
   const clean = l => l.toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/[^a-z' ]/g, " ").split(/\s+/).map(w => w.replace(/^'+|'+$/g, "")).filter(Boolean);
   function grammar() {
     const g = new Set();
-    words.forEach(l => { const w = clean(l); if (w.length) g.add(w.join(" ")); w.forEach(x => g.add(x)); });
+    const L = words.map(clean).filter(w => w.length);
+    // each line also joined to the next, so the first word of a line is expected straight after the last one
+    L.forEach((w, i) => { g.add(w.join(" ")); if (L[i + 1]) g.add([...w, ...L[i + 1]].join(" ")); w.forEach(x => g.add(x)); });
     return g.size ? JSON.stringify([...g, "[unk]"]) : undefined;
   }
   const TAP = "registerProcessor('tap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b);this.b=new Float32Array(2048);this.n=0}}return true}})";

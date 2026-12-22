@@ -234,7 +234,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 11:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 11:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
@@ -872,11 +872,10 @@ function smark(){
   if(e){const a=e.getBoundingClientRect(),b=st.getBoundingClientRect();st.scrollTo({top:st.scrollTop+(a.top-b.top)-st.clientHeight/2+e.clientHeight/2})}
   if(!$("#read").hidden)rmark();
 }
-let prevRem=[];
-function sgoTo(i,manual,rem){
+function sgoTo(i,manual){
   ssung=0;squiet=0;slock=performance.now()+350;
-  /* a pedal or tap skip keeps the last word heard, which may already be the first word of the new line */
-  sbase=manual?Math.max(sbase,swords-1):swords;prevRem=manual?[]:(rem||[]);
+  /* after a pedal or a tap only what is sung from then on counts; the last word may already belong to the new line */
+  if(manual)sbase=Math.max(sbase,swords-1);
   if(i>=sl.length){
     if(curSet&&!$("#read").hidden){
       if(manual&&si>=sl.length){endGo();return}
@@ -953,44 +952,44 @@ function weq(a,b){
   if(a.slice(0,4)===b.slice(0,4)&&Math.abs(a.length-b.length)<=3)return true;
   return lev(a,b)/Math.max(a.length,b.length)<=0.34;
 }
-/* Skip ahead only when: you have started the current line, the later line has 3+ words of its own
-   (not shared with the line before it), and 80% of those are heard in the right order */
-function aheadOK(prev,nx,seg,curHit){
-  if(curHit<0.3)return false;
-  const pw=new Set(snorm(prev)),w=snorm(nx).filter(x=>x.length>=3&&!STOP.has(x)&&!pw.has(x));
-  if(w.length<3)return false;
-  let j=0,k=0;
-  for(const x of w){while(j<seg.length&&!weq(x,seg[j]))j++;if(j<seg.length){k++;j++}}
-  return k>=3&&k/w.length>=0.8;
-}
-function lineScore(line,seg){
-  const w=snorm(line);if(!w.length)return{hit:0,n:0,tot:0};
-  const c=w.filter(x=>x.length>=3&&!STOP.has(x)),use=c.length>=2?c:w;
-  let k=0;use.forEach(x=>{if(seg.some(y=>weq(x,y)))k++});
-  return{hit:k/use.length,n:k,tot:use.length};
-}
-/* Match a line in order against the words heard. Three words are enough to count a line as sung (fewer for short lines),
-   so a missed word or an unclear vowel does not stop it. rem = the words of the line not yet sung when it was matched */
-function lineMatch(line,seg){
-  const w=snorm(line),c=w.filter(x=>x.length>=3&&!STOP.has(x)),all=c.length<2,isU=x=>all||(x.length>=3&&!STOP.has(x));
-  let t=0,k=0,last=-1,tot=0;
-  w.forEach((x,i)=>{if(!isU(x))return;tot++;for(let q=t;q<seg.length;q++)if(weq(x,seg[q])){k++;t=q+1;last=i;return}});
-  return{k,tot,need:Math.max(1,Math.min(3,tot)),rem:last>=0?w.slice(last+1):[]};
-}
-function swordsText(full){
-  const all=snorm(full);swords=all.length;
-  if(!sl[si])return;
-  /* words still to come from the line just left (when it moved on early) are not counted for this one, so repeated lines do not run on */
-  let j=sbase;
-  if(prevRem.length){let pr=0;while(pr<prevRem.length&&j<all.length){if(weq(prevRem[pr],all[j])){j++;pr++}else if(pr+1<prevRem.length&&weq(prevRem[pr+1],all[j])){j++;pr+=2}else break}}
-  const seg=all.slice(j),m=lineMatch(sl[si].l,seg);
-  const el=document.querySelector("#sstage .now");if(el)el.style.setProperty("--p",Math.min(1,m.k/m.need));
-  if(m.k>=m.need&&m.tot>0){sgoTo(si+1,false,m.rem);return}
-  /* the current line was missed (a cough, a held vowel): jump only if a later line is clearly and fully heard */
-  for(let d=1;d<=2;d++){
-    const nx=sl[si+d];if(!nx)break;
-    if(aheadOK(sl[si+d-1].l,nx.l,seg,1)){sgoTo(si+d+1);return}
+/* Follows the singer. The last words heard are laid against the song from three lines back to four lines ahead, in order,
+   allowing for words that were missed, misheard or extra. So one lost word never holds it up, and it can pick up from a later line.
+   Lines already sung are part of the match, which is how it tells the second of two identical lines from the first */
+const isKey=x=>x.length>=3&&!STOP.has(x);
+function follow(lines,cur,heard){
+  const H=heard.slice(-16),W=[],n=H.length,from=Math.max(0,cur-3);if(!n)return cur;
+  for(let l=from;l<lines.length&&l<=cur+4;l++)snorm(lines[l]).forEach((x,k,a)=>W.push({x,l,k,left:a.length-1-k,key:isKey(x)}));
+  const m=W.length;if(!m)return cur;
+  let S=Array.from({length:n+1},()=>new Float32Array(m+1)),B=Array.from({length:n+1},()=>new Int8Array(m+1)),best=null;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    const h=H[i-1],w=W[j-1],eq=h===w.x?(w.key?2:1):(w.key&&weq(h,w.x)?1.4:-9);
+    let s=0,b=0;const d=S[i-1][j-1]+eq,u=S[i-1][j]-.5,v=S[i][j-1]-(w.key?.5:.3);
+    if(eq>0&&d>s){s=d;b=1}if(u>s){s=u;b=2}if(v>s){s=v;b=3}
+    S[i][j]=s;B[i][j]=b;
+    if(b===1){const ah=w.l-cur,q=s-.5*(n-i)-(ah>0?ah*.8:0);if(q>0&&(!best||q>best.q+.01))best={q,i,j}}
   }
+  if(!best)return cur;
+  const L=W[best.j-1].l;if(L<cur)return cur;
+  let i=best.i,j=best.j,key=0,any=0,prev=0;
+  while(i>0&&j>0&&B[i][j]){const b=B[i][j];if(b===1){const w=W[j-1];if(w.l===L){any++;if(w.key)key++}else prev++;i--;j--}else if(b===2)i--;else j--}
+  const all=W.filter(w=>w.l===L),keys=all.filter(w=>w.key).length,end=W[best.j-1].left;
+  /* enough of the line has gone by: move to the next one */
+  const done=keys>=2?key>=Math.min(3,Math.ceil(keys*.6))||(end===0&&key>=1&&any>=2):any>=Math.min(3,all.length)||(end===0&&any>=2);
+  if(L===cur)return done?L+1:cur;
+  /* a later line: the further ahead it is, the more of it must be heard */
+  const ah=L-cur,sure=ah===1?(key>=2||(any>=3&&key>=1)||(prev>=2&&any>=2)):ah===2?(key>=3||(key>=2&&any>=4)):key>=4;
+  return sure?(done?L+1:L):cur;
+}
+let endT=0;
+function swordsText(full){
+  const all=snorm(full);swords=all.length;sbase=Math.min(sbase,swords);
+  if(!sl[si])return;
+  const to=follow(sl.map(x=>x.l),si,all.slice(sbase));
+  if(to===si)return;
+  if(to<sl.length){clearTimeout(endT);sgoTo(to);return}
+  /* the last line: let it be sung to the end before the screen moves on */
+  if(si<sl.length-1)sgoTo(sl.length-1);
+  clearTimeout(endT);const was=cur;endT=setTimeout(()=>{if(srun&&cur===was&&si===sl.length-1)sgoTo(sl.length)},2500);
 }
 document.addEventListener("keydown",e=>{
   if(!$("#read").hidden){
@@ -1393,9 +1392,9 @@ function asmStop(){
 }
 function asmWords(full){
   if(!A)return;const all=snorm(full);if(abase<0)abase=all.length;
-  const seg=all.slice(abase),r=lineScore(plain(A.lines[AI].l),seg);
-  if(r.hit>=.6){abase=all.length;anext();return}
-  const nx=A.lines[AI+1];if(nx&&aheadOK(plain(A.lines[AI].l),plain(nx.l),seg,r.hit)){abase=all.length;AI++;anext()}
+  abase=Math.min(abase,all.length);
+  const L=A.lines.map(x=>plain(x.l)),to=follow(L,AI,all.slice(abase));if(to===AI)return;
+  if(to<L.length){AI=to-1;anext()}else{AI=L.length-1;abase=all.length;anext()}
 }
 const _dictIn=dictIn;dictIn=function(){if(arun&&$("#amode").value==="dict")asmWords(dfinal+" "+dpart);else _dictIn()};
 /* Five more public domain songs */
