@@ -93,6 +93,10 @@ li.ed button{border-width:1px}
 #slist .picked .n{background:#45177f;color:#fff;box-shadow:0 0 0 1px var(--ink);font-weight:600}
 #setnext{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}
+#cleanbox h2{font:600 1.3rem var(--serif);margin:.2rem 0}
+.cx{font:1rem/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:.6rem 0 1rem}
+.cn{color:var(--dim)}
+.cd{background:#f9d7d4;color:#5c0f0a;font-weight:600;border-left:4px solid #b3261e;padding:.15rem .5rem;margin:.2rem 0}
 #castqr{max-width:20rem;margin:.5rem auto 1rem;background:#fff;border-radius:12px;overflow:hidden}
 #castqr svg{display:block;width:100%;height:auto}
 #castqr:fullscreen{max-width:none;margin:0;border-radius:0;display:flex;align-items:center;justify-content:center}
@@ -231,10 +235,10 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><input id="nl" type="number" inputmode="numeric" min="1" max="99" placeholder="Minutes" aria-label="Length in minutes"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
     <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
-  <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button></div>
+  <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button><button id="cleanbtn">Clean up the lyrics</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 11:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 12:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
@@ -251,6 +255,12 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <p id="slen" class="empty" role="status" style="margin:.2rem 0"></p>
   <ul id="slist"></ul>
   <div id="sbar"><span id="sbmsg" role="status"></span><input id="sname" placeholder="Name this set" aria-label="Set list name" maxlength="60"><strong id="stime" role="status" aria-label="Set length"></strong><button id="ssave" class="go">Save set</button><button id="scancel">Cancel</button></div>
+</main>
+
+<main id="cleanv" hidden>
+  <p id="cleanmsg" class="empty" role="status" style="margin-top:0"></p>
+  <div id="cleanbox"></div>
+  <p><button id="cleanundo" hidden>Undo last delete</button></p>
 </main>
 
 <main id="castv" hidden>
@@ -754,7 +764,7 @@ function doImport(){
   const miss=SONGS.map((x,i)=>load(i).chart?null:x[0]).filter(Boolean);
   const msg=(n<want?"Only "+n+" of "+want+" could be saved in this browser. ":"")+"Imported "+n+" chart"+(n===1?"":"s")+(added?", including "+added+" new in your list":"")+(ns?". Added "+ns+" set list"+(ns===1?"":"s"):"")+(keys?". Last key brought over for "+keys+" song"+(keys===1?"":"s")+" you already had":"")+". "+(miss.length?miss.length+" songs still have no chart: "+miss.join(", ")+".":"Every song now has a chart.");
   if(n<want){say(msg);return}
-  isrc=[];irows=[];isets=[];$("#itxt").value="";$("#ifiles").textContent="";$("#ires").innerHTML='<p id="istat" role="status"></p>';say(msg);
+  isrc=[];irows=[];isets=[];$("#itxt").value="";$("#ifiles").textContent="";$("#ires").innerHTML='<p id="istat" role="status"></p>';say(msg);oddNote($("#istat"),[...new Set(Object.values(at))]);
 }
 /* Needs a second tap within 5 seconds, and can be undone until the app is closed */
 let allT=0;
@@ -829,7 +839,7 @@ $("#txt").addEventListener("paste",e=>{
 $("#save").onclick=()=>{
   const c=cleanPaste($("#txt").value);$("#txt").value=c;const g=guess(c);
   data={chart:c,orig:data.chart?data.orig:g.orig,minor:data.chart?data.minor:g.minor,last:data.last};
-  store(cur,data);target=(data.last!==undefined?data.last:data.orig)||0;$("#minor").checked=!!data.minor;fillKeys();renderChart();$("#ed").hidden=true;$("#view").hidden=false;$("#edit").textContent="Edit chart";
+  store(cur,data);target=(data.last!==undefined?data.last:data.orig)||0;$("#minor").checked=!!data.minor;fillKeys();renderChart();$("#ed").hidden=true;$("#view").hidden=false;$("#edit").textContent="Edit chart";$("#msg").textContent="";oddNote($("#msg"),[cur]);
 };
 $("#copy").onclick=async()=>{
   const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target;
@@ -876,6 +886,13 @@ function sgoTo(i,manual){
   ssung=0;squiet=0;slock=performance.now()+350;
   /* after a pedal or a tap only what is sung from then on counts; the last word may already belong to the new line */
   if(manual)sbase=Math.max(sbase,swords-1);
+  if(i<sl.length){ended=lastDone=false;clearTimeout(endT);clearTimeout(quietT)}
+  if(i>=sl.length&&srun&&slisten==="dict"&&!(manual&&si>=sl.length)){
+    /* still listening for a minute, in case the singer goes back to a verse or chorus */
+    if(!lastDone)endCut=swords;ended=true;lastDone=false;si=sl.length;smark();sstatus("Finished. Still listening, in case you go back to a verse or chorus.");
+    const was=cur;clearTimeout(quietT);quietT=setTimeout(()=>{if(ended&&srun&&cur===was)sstop("Finished.")},60000);
+    const e=$("#rend");if(e&&!$("#read").hidden)e.scrollIntoView({block:"center",behavior:"smooth"});return
+  }
   if(i>=sl.length){
     if(curSet&&!$("#read").hidden){
       if(manual&&si>=sl.length){endGo();return}
@@ -890,6 +907,7 @@ function sneed(){
 }
 async function sstart(){
   if(si>=sl.length){si=0;smark()}
+  ended=lastDone=false;endCut=0;clearTimeout(endT);clearTimeout(quietT);
   slisten=$("#smode").value;
   if(slisten==="timed"){srun=true;slast=performance.now();ssung=0;slock=slast+350;$("#sgo").textContent="Stop";sstatus("Auto-scrolling with no microphone. Use Pace to speed up (lower) or slow down (higher), or tap a line to jump.");stimer=setInterval(timedTick,100);ranOK();return}
   if(slisten==="dict"){
@@ -980,16 +998,35 @@ function follow(lines,cur,heard){
   const ah=L-cur,sure=ah===1?(key>=2||(any>=3&&key>=1)||(prev>=2&&any>=2)):ah===2?(key>=3||(key>=2&&any>=4)):key>=4;
   return sure?(done?L+1:L):cur;
 }
-let endT=0;
+/* After the last line: four words in order from anywhere in the song, and it goes back there. Of several identical choruses it takes the last */
+function refind(lines,heard){
+  const H=heard.slice(-12),n=H.length,W=[];if(n<4)return-1;
+  lines.forEach((t,l)=>snorm(t).forEach(x=>W.push({x,l,key:isKey(x)})));
+  const m=W.length,S=Array.from({length:n+1},()=>new Float32Array(m+1)),B=Array.from({length:n+1},()=>new Int8Array(m+1));let best=null;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    const h=H[i-1],w=W[j-1],eq=h===w.x?(w.key?2:1):(w.key&&weq(h,w.x)?1.4:-9),d=S[i-1][j-1]+eq,u=S[i-1][j]-.7,v=S[i][j-1]-.7;
+    let s=0,b=0;if(eq>0&&d>s){s=d;b=1}if(u>s){s=u;b=2}if(v>s){s=v;b=3}
+    S[i][j]=s;B[i][j]=b;if(b===1&&n-i<=1&&(!best||s>=best.s-.01))best={s:best?Math.max(s,best.s):s,i,j};
+  }
+  if(!best)return-1;let i=best.i,j=best.j,any=0,key=0;const L=W[j-1].l;
+  while(i>0&&j>0&&B[i][j]){const b=B[i][j];if(b===1){any++;if(W[j-1].key)key++;i--;j--}else if(b===2)i--;else j--}
+  return any>=4&&key>=2&&best.s>=5?L:-1;
+}
+let endT=0,quietT=0,ended=false,lastDone=false,endCut=0;
 function swordsText(full){
-  const all=snorm(full);swords=all.length;sbase=Math.min(sbase,swords);
+  const all=snorm(full),L=sl.map(x=>x.l),n=L.length;swords=all.length;sbase=Math.min(sbase,swords);endCut=Math.min(endCut,swords);
+  if(ended||lastDone){
+    const b=refind(L,all.slice(endCut));if(b<0||(!ended&&b===n-1))return;
+    sbase=endCut;sgoTo(b);const on=follow(L,b,all.slice(sbase));if(on>b&&on<n)sgoTo(on);
+    sstatus("Listening for the words. Sing the highlighted line.");return;
+  }
   if(!sl[si])return;
-  const to=follow(sl.map(x=>x.l),si,all.slice(sbase));
+  const to=follow(L,si,all.slice(sbase));
   if(to===si)return;
-  if(to<sl.length){clearTimeout(endT);sgoTo(to);return}
+  if(to<n){sgoTo(to);return}
   /* the last line: let it be sung to the end before the screen moves on */
-  if(si<sl.length-1)sgoTo(sl.length-1);
-  clearTimeout(endT);const was=cur;endT=setTimeout(()=>{if(srun&&cur===was&&si===sl.length-1)sgoTo(sl.length)},2500);
+  if(si<n-1)sgoTo(n-1);
+  lastDone=true;endCut=swords;clearTimeout(endT);const was=cur;endT=setTimeout(()=>{if(srun&&cur===was&&lastDone)sgoTo(n)},2500);
 }
 document.addEventListener("keydown",e=>{
   if(!$("#read").hidden){
@@ -1629,7 +1666,7 @@ function renderSets(){
 function songRow(i,num){
   const s=SONGS[i],n=el("span",num,"n"),w=el("span");w.append(el("span",s[0],"t"),el("span",s[1],"a"));return[n,w];
 }
-function hideMains(){sstop();["#menu","#song","#imp","#read","#setv","#setb","#castv"].forEach(s=>$(s).hidden=true);$("#back").hidden=false;$("#tools").hidden=true;window.scrollTo(0,0)}
+function hideMains(){sstop();["#menu","#song","#imp","#read","#setv","#setb","#castv","#cleanv"].forEach(s=>$(s).hidden=true);$("#back").hidden=false;$("#tools").hidden=true;window.scrollTo(0,0)}
 function showSet(s){
   hideMains();curSet=null;$("#setv").hidden=false;$("#title").textContent=s.name;
   const L=$("#setlist"),X=setSongs(s);L.textContent="";
@@ -1708,8 +1745,9 @@ $("#rsong").onclick=()=>{autoGo=true;setStep(1)};
 $("#back").onclick=()=>{location.hash=curSet?"set-"+curSet.s.id:!$("#setb").hidden&&draft&&draft.id?"set-"+draft.id:"menu"};
 const route0=route;
 route=function(){
-  $("#setv").hidden=true;$("#setb").hidden=true;$("#castv").hidden=true;curSet=null;const h=location.hash,again=autoGo;autoGo=false;
+  $("#setv").hidden=true;$("#setb").hidden=true;$("#castv").hidden=true;$("#cleanv").hidden=true;curSet=null;const h=location.hash,again=autoGo;autoGo=false;
   let m;
+  if(h==="#clean"){asmHide();setNav();showClean();return}
   if(h==="#stream"){asmHide();setNav();showCast();return}
   if(h==="#setbuild"&&draft){asmHide();setNav();showBuilder();return}
   if(m=h.match(/^#set-([a-z0-9]+)(?:-(\d+))?$/)){
@@ -1793,6 +1831,83 @@ $("#castnew").onclick=async()=>{
   const was=!!cast;await castStop();ROOM=await Live.newRoom();roomSave();roomArm=0;$("#castnew").textContent="Make new links";castQR();$("#castmsg").textContent="New links made.";if(was)castStart();
 };
 castShow();if(ROOM&&ROOM.on)castStart().catch(()=>{});
+/* Clean up the lyrics: finds lines that came along when a song was copied from a website. Nothing goes until Delete is tapped */
+const JUNK=[
+[/https?:|www\.|\b[\w-]+\.(com|net|org|co\.uk|fm|tv|io)\b|@\w+\.\w/i,"Web address"],
+[/you might also like|^see .{2,40} live(get tickets.*)?$|get tickets|tickets as low|\d*embed$|\d+ contributors?|^translations?$|read more|show more|click here|tap here|sign (up|in)\b.*(free|newsletter|account|now)|subscribe (to|now|for)|newsletter|cookie|advert(isement|isment)?\b|^ad$|sponsored|follow us|share (this|on)\b|^(share|tweet|print|download|save|like|comments?|report|edit|facebook|twitter|pinterest|whatsapp|instagram|tiktok|youtube|spotify)$|^\d[\d,.]*[km]? ?(views|comments|likes|shares|votes|plays)\b|add to (favou?rites|playlist)|watch the video|music video$|privacy policy|terms of (use|service)|related (songs|articles|stories|videos)|more (lyrics|songs|chords|news|stories) (from|by|like)|top (songs|lyrics|stories)|trending|breaking news|latest news|exclusive:/i,"Website text"],
+[/^(song)?writers?( ?\(s\))?\s*:|^(written|composed|produced|arranged|tabbed|transcribed|submitted|chords|tabs?|lyrics|words|music|words and music|added|corrected|uploaded|posted)( and \w+)? by\b|lyrics? (licensed|provided|powered|©)|copyright|©|℗|all rights reserved|publishing|universal music|sony\/?atv|warner chappell|submit corrections|thanks to .* for (adding|correct|these)/i,"Credits"],
+[/^(album|artist|title|song|genre|released?|release date|year|label|key|tempo|bpm|tuning|difficulty|strumming( pattern)?|time signature|capo|rating|duration|length|version|from the album)\s*[:=]|author'?s own work|for private study|ultimate.?guitar|azlyrics|genius|chordify|e-chords|report bad tab|last (update|edit)|autoscroll|font size|simplif(y|ied) (chords|version)|chord (diagrams?|shapes?)/i,"Notes about the song"],
+[/<\/?[a-z][^>]*>|&(nbsp|amp|quot|#\d+);|\{[^}]*\}|function\s*\(|\bvar \w+ ?=/i,"Web page code"],
+[/^\s*[eBGDAE]?\s*\|?[-\dhpbrx\/~|]{8,}\s*$|\b[x\d]{6}\b/,"Guitar tab"],
+[/\b\d+ (seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago\b.*$|\b(mon|tues|wednes|thurs|fri|satur|sun)day,? \d{1,2}|\b\d{1,2}(st|nd|rd|th)? (january|february|march|april|may|june|july|august|september|october|november|december),? (19|20)\d\d|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2},? (19|20)\d\d|\b\d{1,2}[\/.]\d{1,2}[\/.](19|20)?\d\d\b/i,"Date"]];
+const NEWS=/\b(announce[sd]?|reveal(s|ed)|reports?|reported|according to|spokes\w+|interview(ed)?|celebrit\w+|singer-songwriter|chart-topping|grammys?|billboard|debut(ed|s)?|album|tour dates?|world tour|fans|streaming|netflix|premier league|prime minister|president|police|officials?|percent|million|billion|photos?|gallery|review(ed|s)?|starring|episode|season \d|coronavirus|celebrates?|slams|confirms?|the singer|the band's|the star)\b/gi;
+let KEPT={},cleanUndo=[];
+try{KEPT=JSON.parse(localStorage.getItem("lib:kept")||"{}")||{}}catch(e){}
+const bareLine=l=>l.replace(/\[[A-G][^\]\s]{0,9}\]/g,"").trim();
+const keptKey=(i,l)=>SONGS[i][2]+"|"+nrm(l);
+const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
+function oddLines(i){
+  const chart=load(i).chart;if(!chart)return[];
+  const raw=chart.split("\n"),T=nrm(SONGS[i][0]),A=nrm(SONGS[i][1].replace(/^from\s+/i,""));
+  const L=raw.map((l,k)=>{const t=bareLine(l),mark=/^\s*[\^~\\]/.test(l);return{k,t,skip:!t||mark||(isChordLine(l)&&!/\|.*-{3}|-{3}.*\|/.test(l))||/^\s*\[[^\]]*\]\s*$/.test(l)||(SECT.test(l)&&l.length<40)}});
+  const sung=L.filter(x=>!x.skip),chorded=k=>{if(/\[[A-G][^\]\s]{0,9}\]/.test(raw[k]))return true;for(k--;k>=0;k--)if(raw[k].trim())return isChordLine(raw[k]);return false},len=median(sung.map(x=>x.t.length)),wc=t=>t.split(/\s+/).length;
+  const caps=t=>{const w=t.split(/\s+/).filter(x=>/[a-z]/i.test(x)&&x.length>3);return w.length?w.filter(x=>/^["'(]?[A-Z]/.test(x)).length/w.length:0},songCaps=median(sung.map(x=>caps(x.t)));
+  const upper=t=>/[A-Z]{3}/.test(t)&&t===t.toUpperCase(),manyUp=sung.filter(x=>upper(x.t)).length>sung.length*.25;
+  const seen={};sung.forEach(x=>{const n=nrm(x.t);seen[n]=(seen[n]||0)+1});
+  const out=[];
+  L.forEach(x=>{
+    if(x.skip)return;const t=x.t,n=nrm(t),w=wc(t);let why="";
+    if(KEPT[keptKey(i,t)])return;
+    for(const [re,y] of JUNK)if(re.test(t)){why=y;break}
+    const news=(t.match(NEWS)||[]).length,first=sung.indexOf(x)<4,again=seen[n]>1;
+    if(!why&&first&&T&&(n===T+" lyrics"||n===T+" chords"||(A&&(n===A||n===T+" "+A||n===A+" "+T||n===T+" by "+A))))why="Title or artist";
+    if(!why&&/\blyrics$|^lyrics\b/i.test(t)&&w<9)why="Heading from the website";
+    if(!why&&!again&&!chorded(x.k)){
+      const long=t.length>Math.max(75,len*2.2),sentence=/[a-z]{2}\. +[A-Z]/.test(t)||(/[a-z]\.$/.test(t)&&w>=12&&sung.filter(y=>/[a-z]\.$/.test(y.t)).length<=sung.length*.15);
+      if(news>=2||(news&&(long||w>=9||caps(t)>.7&&songCaps<.5)))why="Reads like news";
+      else if(long&&(sentence||w>=22||t.length>Math.max(110,len*3)))why="Much longer than the other lines";
+      else if(w>=6&&caps(t)>=.85&&songCaps<=.4)why="Looks like a headline";
+      else if(upper(t)&&w>=3&&!manyUp&&!/^\W/.test(t))why="All in capitals, unlike the rest";
+      else if((t.match(/\d/g)||[]).length>=5&&!/\d[ -]\d/.test(t))why="Mostly numbers";
+      else if(!/[a-z]{2}/i.test(t)&&t.length>1&&!/^[\d\s.x()]+$/i.test(t))why="No words in it";
+    }
+    if(why)out.push({k:x.k,why});
+  });
+  /* lines next to each other are shown together */
+  const g=[];out.forEach(o=>{const p=g[g.length-1];if(p){const gap=raw.slice(p.b+1,o.k);if(gap.every(l=>!l.trim())){p.b=o.k;if(!p.why.includes(o.why))p.why.push(o.why);return}}g.push({i,a:o.k,b:o.k,why:[o.why]})});
+  return g;
+}
+const allOdd=()=>SONGS.flatMap((s,i)=>oddLines(i));
+let cleanAll=[],cleanAt=0;
+function showClean(){hideMains();$("#cleanv").hidden=false;$("#title").textContent="Clean up the lyrics";cleanUndo=[];cleanAll=allOdd();cleanAt=0;drawClean()}
+function drawClean(){
+  const c=cleanAll[cleanAt],B=$("#cleanbox");B.textContent="";$("#cleanundo").hidden=!cleanUndo.length;
+  const some=SONGS.filter((s,i)=>load(i).chart).length;
+  if(!c){
+    $("#cleanmsg").textContent=!some?"There are no songs with lyrics yet.":cleanAll.length?"All done. "+(cleanUndo.length?count2(cleanUndo.length,"piece")+" deleted.":"Nothing deleted."):"Checked "+count(some)+". Nothing looks out of place.";return}
+  $("#cleanmsg").textContent=(cleanAt+1)+" of "+cleanAll.length;
+  const L=load(c.i).chart.split("\n"),words=k=>L[k]!==undefined&&L[k].trim()&&!isChordLine(L[k]);
+  B.append(el("h2",SONGS[c.i][0]),el("p","Why: "+c.why.join(", ").toLowerCase(),"empty"));
+  const near=(from,step)=>{const r=[];for(let k=from;k>=0&&k<L.length&&r.length<2;k+=step)if(L[k].trim())r.push(k);return step<0?r.reverse():r};
+  const box=el("div",undefined,"cx");near(c.a-1,-1).forEach(k=>box.append(el("div",L[k],"cn")));
+  for(let k=c.a;k<=c.b;k++)if(L[k].trim())box.append(el("div",L[k],"cd"));
+  near(c.b+1,1).forEach(k=>box.append(el("div",L[k],"cn")));B.append(box);
+  const row=el("div",undefined,"row"),b=(t,f,cls)=>{const x=el("button",t,cls);x.onclick=f;row.append(x);return x};
+  const del=b(c.a===c.b?"Delete this from the lyrics":"Delete these lines from the lyrics",()=>{
+    const d=load(c.i),X=d.chart.split("\n");cleanUndo.push({id:SONGS[c.i][2],chart:d.chart,all:cleanAll.map(x=>({...x})),at:cleanAt});
+    const n=c.b-c.a+1;X.splice(c.a,n);d.chart=X.join("\n");store(c.i,d);
+    cleanAll.forEach((x,k)=>{if(k>cleanAt&&x.i===c.i&&x.a>c.b){x.a-=n;x.b-=n}});cleanAt++;drawClean()},"go");
+  b("Keep",()=>{for(let k=c.a;k<=c.b;k++)if(L[k].trim())KEPT[keptKey(c.i,bareLine(L[k]))]=1;try{localStorage.setItem("lib:kept",JSON.stringify(KEPT))}catch(e){}cleanAt++;drawClean()});
+  B.append(row);const more=el("div",undefined,"row");more.append("Is there more of it?");
+  const up=el("button","Add line above"),dn=el("button","Add line below");
+  up.onclick=()=>{let k=c.a-1;while(k>0&&!L[k].trim())k--;if(k>=0)c.a=k;drawClean()};dn.onclick=()=>{let k=c.b+1;while(k<L.length-1&&!L[k].trim())k++;if(k<L.length)c.b=k;drawClean()};
+  up.disabled=c.a<=0;dn.disabled=c.b>=L.length-1;more.append(up,dn);B.append(more);
+}
+const count2=(n,w)=>n+" "+w+(n===1?"":"s");
+$("#cleanbtn").onclick=()=>{location.hash="clean"};
+$("#cleanundo").onclick=()=>{const u=cleanUndo.pop();if(!u)return;const i=SONGS.findIndex(s=>s[2]===u.id);if(i>=0){const d=load(i);d.chart=u.chart;store(i,d)}cleanAll=u.all;cleanAt=u.at;drawClean()};
+/* after an import or a paste, says so if something looks out of place */
+function oddNote(where,ix){const n=ix.reduce((a,i)=>a+oddLines(i).length,0);if(!n)return;const b=el("button","Clean up the lyrics");b.onclick=()=>{location.hash="clean"};where.append(" "+(n===1?"Something in there doesn't":n+" things in there don't")+" look like lyrics. ",b)}
 /* Android keeps an app open for days, so it looks for a new version whenever it comes back to the screen.
    It reloads by itself only from the song list or a set list; anywhere else it waits */
 const VER=$("#ver").textContent;let verT=0;
