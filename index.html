@@ -75,6 +75,8 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 #sbar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;background:var(--panel);border-top:1px solid var(--line);padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px))}
 #sbar input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem}
 #sbar #ssave{flex:1}
+#stime{font-size:1.15rem;white-space:nowrap}
+#etools #nl{flex:0 1 6.5rem}
 #sbmsg{flex:1 1 100%;font-size:.9rem}#sbmsg:empty{display:none}
 #slist .n{flex:none;width:1.9rem;height:1.9rem;line-height:1.9rem;border-radius:50%;text-align:center;align-self:center}
 #slist .picked .n{background:var(--accent);color:var(--bg);font-weight:600}
@@ -205,13 +207,13 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="irow"><input id="q" type="search" placeholder="Search songs or artists" aria-label="Search songs"><button id="editbtn">Edit list</button><button id="impbtn" class="go">Import charts</button></div>
   <div class="row"><button id="asmbtn" class="go">School assembly</button><button id="packbtn">Add Christmas pack (31 songs)</button><span id="pmsg" role="status"></span></div>
   <div id="etools" hidden>
-    <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
+    <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><input id="nl" type="number" inputmode="numeric" min="1" max="99" placeholder="Minutes" aria-label="Length in minutes"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
     <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
   <div class="row"><button id="setnew" class="go">Create set list</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:15, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:35, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
@@ -223,8 +225,9 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <main id="setb" hidden>
   <p class="empty" style="margin-top:0">Tap songs in the order you'll play them. Tap one again to take it out.</p>
   <input id="sq" type="search" placeholder="Search songs or artists" aria-label="Search songs for the set">
+  <p id="slen" class="empty" role="status" style="margin:.2rem 0"></p>
   <ul id="slist"></ul>
-  <div id="sbar"><span id="sbmsg" role="status"></span><input id="sname" placeholder="Name this set" aria-label="Set list name" maxlength="60"><button id="ssave" class="go">Save set</button><button id="scancel">Cancel</button></div>
+  <div id="sbar"><span id="sbmsg" role="status"></span><input id="sname" placeholder="Name this set" aria-label="Set list name" maxlength="60"><strong id="stime" role="status" aria-label="Set length"></strong><button id="ssave" class="go">Save set</button><button id="scancel">Cancel</button></div>
 </main>
 
 <main id="imp" hidden>
@@ -336,6 +339,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 
 <script src="site.js"></script>
 <script src="pack.js"></script>
+<script src="lengths.js"></script>
 <script>
 const DEF=[
 ["Fly Me To the Moon","Johnny Mathis"],["Virtual Insanity","Jamiroquai"],["It Must Be Love","Madness"],["Just the Two of Us","Bill Withers"],
@@ -428,7 +432,7 @@ function renderMenu(){
     t.className="t";t.textContent=s[0];a.className="a";a.textContent=s[1];w.append(t,a);
     if(!editing){
       const b=document.createElement("button");b.dataset.i=i;b.append(n,w);
-      if(load(i).chart){const h=document.createElement("span");h.className="has";h.textContent="Key "+keyLabel(i);b.appendChild(h)}
+      const h=document.createElement("span"),mn=minsOf(i);h.className="has";h.textContent=[load(i).chart?"Key "+keyLabel(i):"",mn?mn+" min":""].filter(Boolean).join(" · ");b.appendChild(h);
       li.appendChild(b);
     }else{
       li.className="ed";w.className="w";li.append(n,w);
@@ -463,13 +467,13 @@ function route(){asmHide();if(location.hash==="#assembly"){showAsmFolder();retur
 function persist(){try{localStorage.setItem("lib:list",JSON.stringify(SONGS))}catch(e){}reSnorm()}
 function nid(){let m=-1;SONGS.forEach(x=>{if(x[2]>m)m=x[2]});try{const k=+localStorage.getItem("lib:next");if(k>m)m=k-1}catch(e){}return m+1}
 function setMsg(t){$("#nmsg").textContent=t}
-function resetForm(){editIdx=-1;$("#nt").value="";$("#na").value="";$("#nadd").textContent="Add song";$("#ncancel").hidden=true}
+function resetForm(){editIdx=-1;$("#nt").value="";$("#na").value="";$("#nl").value="";$("#nadd").textContent="Add song";$("#ncancel").hidden=true}
 $("#list").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;
   const act=b.dataset.act,i=+b.dataset.i;
   if(!act){location.hash="song-"+(i+1);return}
   clearTimeout(armT);
-  if(act==="edit"){armed=-1;editIdx=i;$("#nt").value=SONGS[i][0];$("#na").value=SONGS[i][1];$("#nadd").textContent="Save changes";$("#ncancel").hidden=false;$("#nt").focus();renderMenu();return}
+  if(act==="edit"){armed=-1;editIdx=i;$("#nt").value=SONGS[i][0];$("#na").value=SONGS[i][1];$("#nl").value=minsOf(i)||"";$("#nadd").textContent="Save changes";$("#ncancel").hidden=false;$("#nt").focus();renderMenu();return}
   if(act==="del"){
     if(armed!==i){armed=i;armT=setTimeout(()=>{armed=-1;renderMenu()},4000);renderMenu();return}
     const song=SONGS[i],d=load(i);
@@ -494,8 +498,8 @@ $("#editbtn").onclick=()=>{
 $("#nadd").onclick=()=>{
   const t=$("#nt").value.trim(),a=$("#na").value.trim();
   if(!t){setMsg("Enter a song title first.");return}
-  if(editIdx>=0){SONGS[editIdx][0]=t;SONGS[editIdx][1]=a;setMsg("Saved changes to "+t+".")}
-  else{const id=nid();SONGS.push([t,a,id]);try{localStorage.setItem("lib:next",String(id+1))}catch(err){}setMsg("Added "+t+" as number "+SONGS.length+". Tap Done, open it, then paste its chart.")}
+  if(editIdx>=0){SONGS[editIdx][0]=t;SONGS[editIdx][1]=a;const m=+$("#nl").value;if(m!==minsOf(editIdx))setLen(SONGS[editIdx][2],m);setMsg("Saved changes to "+t+".")}
+  else{const id=nid();SONGS.push([t,a,id]);if(+$("#nl").value)setLen(id,+$("#nl").value);try{localStorage.setItem("lib:next",String(id+1))}catch(err){}setMsg("Added "+t+" as number "+SONGS.length+". Tap Done, open it, then paste its chart.")}
   resetForm();persist();renderMenu();
 };
 $("#ncancel").onclick=()=>{resetForm();setMsg("")};
@@ -556,10 +560,11 @@ function splitBlocks(text){
   push();return blocks;
 }
 function parseBlock(lines,fallback){
-  let title="",artist="",orig=null,last=null,minor=false,body=[],m;
+  let title="",artist="",orig=null,last=null,mins=0,minor=false,body=[],m;
   lines.forEach(l=>{
     if(m=l.match(/^\s*\{\s*(?:title|t)\s*:\s*(.*?)\s*\}\s*$/i)){title=cleanTitle(m[1]);return}
     if(m=l.match(/^\s*\{\s*(?:artist|subtitle|st)\s*:\s*(.*?)\s*\}\s*$/i)){artist=m[1];return}
+    if(m=l.match(/^\s*\{\s*duration\s*:\s*(\d+)(?::(\d+))?/i)){mins=Math.ceil(m[2]===undefined?(+m[1]>30?m[1]/60:+m[1]):+m[1]+m[2]/60);return}
     if(m=l.match(/^\s*\{\s*last_key\s*:\s*([A-G][#b]?)/)){last=idx(m[1]);return}
     if(m=l.match(/^\s*\{\s*key\s*:\s*([A-G][#b]?)(m|min)?[^}]*\}\s*$/i)){orig=idx(m[1][0].toUpperCase()+m[1].slice(1));minor=!!m[2];return}
     if(m=l.match(/^\s*\{\s*(?:comment|c|comment_italic|ci|comment_box|cb)\s*:\s*(.*?)\s*\}\s*$/i)){body.push("["+m[1]+"]");return}
@@ -583,7 +588,7 @@ function parseBlock(lines,fallback){
   const mi=title?matchSong(title):-1;
   if(mi>=0&&body.length&&nrm(body[0])&&nrm(body[0])===nrm(SONGS[mi][1].replace(/^from\s+/i,""))){body.shift();while(body.length&&!body[0].trim())body.shift()}
   while(body.length&&!body[body.length-1].trim())body.pop();
-  return{title,artist,chart:cleanPaste(body.join("\n")),orig,minor,last};
+  return{title,artist,chart:cleanPaste(body.join("\n")),orig,minor,last,mins};
 }
 let isrc=[],irows=[],isets=[];
 function showImport(){
@@ -686,10 +691,10 @@ function doImport(){
   if(dup){say("Two charts are set for the same song. Change one of them, then import again.");return}
   let n=0,want=0,added=0,keys=0;
   const at={};
-  const save=(pos,p)=>{const old=load(pos).last;want++;store(pos,{chart:p.chart,orig:p.orig,minor:p.minor,last:p.last!==null?p.last:old});if(load(pos).chart===p.chart)n++};
+  const save=(pos,p)=>{const old=load(pos).last;want++;store(pos,{chart:p.chart,orig:p.orig,minor:p.minor,last:p.last!==null?p.last:old});if(load(pos).chart===p.chart)n++;if(p.mins)setLen(SONGS[pos][2],p.mins)};
   const fresh=p=>{const id=nid();SONGS.push([freeTitle(p.title||"Untitled"),p.artist||"",id]);try{localStorage.setItem("lib:next",String(id+1))}catch(e){}added++;save(SONGS.length-1,p);return SONGS.length-1};
   irows.forEach((p,k)=>{
-    if(p.kind==="same"){if(p.last!==null){p.twins.forEach(id=>{const i=SONGS.findIndex(s=>s[2]===id);if(i>=0){const d=load(i);d.last=p.last;store(i,d)}});keys++}return}
+    if(p.kind==="same"){if(p.mins)p.twins.forEach(id=>{if(!LENS[id])setLen(id,p.mins)});if(p.last!==null){p.twins.forEach(id=>{const i=SONGS.findIndex(s=>s[2]===id);if(i>=0){const d=load(i);d.last=p.last;store(i,d)}});keys++}return}
     if(p.kind==="ask"){
       const v=val(k),t=p.prev===undefined?p.idx:at[p.prev];
       if(v==="both"||(p.prev!==undefined&&t===undefined&&v==="swap"))at[k]=fresh(p);
@@ -734,7 +739,7 @@ $("#dedupe").onclick=()=>{
 };
 function backupText(){
   const out=[];
-  SONGS.forEach((x,i)=>{const d=load(i);if(!d.chart)return;out.push("{title: "+x[0]+"}\n"+(x[1]?"{artist: "+x[1]+"}\n":"")+"{key: "+keyName(d.orig||0,d.minor)+"}\n"+(d.last!==undefined?"{last_key: "+keyName(d.last,d.minor)+"}\n":"")+d.chart)});
+  SONGS.forEach((x,i)=>{const d=load(i);if(!d.chart)return;out.push("{title: "+x[0]+"}\n"+(x[1]?"{artist: "+x[1]+"}\n":"")+"{key: "+keyName(d.orig||0,d.minor)+"}\n"+(d.last!==undefined?"{last_key: "+keyName(d.last,d.minor)+"}\n":"")+(LENS[x[2]]?"{duration: "+LENS[x[2]]+":00}\n":"")+d.chart)});
   return out.join("\n\n---\n\n");
 }
 let bdl=null;
@@ -1489,6 +1494,49 @@ document.addEventListener("keydown",e=>{
   else if(["ArrowLeft","ArrowUp","PageUp"].includes(e.key)){e.preventDefault();aprev()}
   else if(e.key==="Escape"&&!document.fullscreenElement)$("#aclose").click();
 });
+/* Song lengths, in whole minutes rounded up. Yours (typed or looked up) win over the built-in ones in lengths.js */
+let LENS={},lenTried={},lenBusy=false;
+try{LENS=JSON.parse(localStorage.getItem("lib:len")||"{}")||{}}catch(e){}
+const lenSave=()=>{try{localStorage.setItem("lib:len",JSON.stringify(LENS))}catch(e){}};
+const builtLen=t=>{const L=window.LENGTHS||{},s=L[nrm(t)]||L[bare(t)];return s?Math.ceil(s/60):0};
+const minsOf=i=>LENS[SONGS[i][2]]||builtLen(SONGS[i][0]);
+const setLen=(id,m)=>{if(m>0)LENS[id]=Math.min(99,Math.ceil(m));else delete LENS[id];lenSave()};
+const minText=i=>{const m=minsOf(i);return m?m+" min":"? min"};
+function setMins(ix){let m=0,no=0;ix.forEach(i=>{const x=minsOf(i);x?m+=x:no++});return{m,no}}
+const minsLabel=ix=>{const{m,no}=setMins(ix);return m+" min"+(no?" + "+no+" unknown":"")};
+function pickLen(list,title,artist){
+  const bad=/\b(live|karaoke|instrumental|remix|tribute|acapella|a cappella|cover|demo|mix|medley|backing|made famous|style of)\b/i;
+  const tidy=s=>bare(s.replace(/\s+-\s+.*$/,"").replace(/\[.*?\]/g,"")),w=nrm(artist.replace(/^from\s+/i,"")).split(" ").filter(x=>x.length>2);
+  const ok=list.filter(x=>x.s>45&&x.s<900&&tidy(x.t)===bare(title)&&!bad.test(x.t+" "+(x.al||"")));
+  const by=w.length?ok.filter(x=>w.some(k=>nrm(x.a).split(" ").includes(k))):ok,use=(by.length?by:ok).slice(0,5).map(x=>x.s).sort((a,b)=>a-b);
+  return use.length?use[(use.length-1)>>1]:0;
+}
+async function findLen(title,artist){
+  const a=/·|^trad/i.test(artist)?"":artist.replace(/^from\s+/i,""),t=title.replace(/\s*\(version \d+\)$/i,"");let up=false;
+  try{
+    const r=await fetch("https://itunes.apple.com/search?entity=song&country=GB&limit=25&term="+encodeURIComponent((t+" "+a).trim()),{credentials:"omit",referrerPolicy:"no-referrer"});
+    if(r.ok){up=true;const s=pickLen((await r.json()).results.map(x=>({t:x.trackName||"",a:x.artistName||"",al:x.collectionName,s:x.trackTimeMillis/1000})),t,a);if(s)return s}
+  }catch(e){}
+  try{
+    const q='recording:"'+t.replace(/["\\]/g,"")+'"'+(a?' AND artist:"'+a.replace(/["\\]/g,"")+'"':"");
+    const r=await fetch("https://musicbrainz.org/ws/2/recording?fmt=json&limit=25&query="+encodeURIComponent(q),{credentials:"omit"});
+    if(r.ok){up=true;const s=pickLen((await r.json()).recordings.map(x=>({t:x.title,a:(x["artist-credit"]||[]).map(c=>c.name).join(" "),al:x.disambiguation,s:x.length/1000})),t,a);if(s)return s}
+  }catch(e){}
+  return up?0:-1;
+}
+/* Looks up songs that have no length yet, while the set list builder is open. Only the title and artist are sent */
+async function fillLens(){
+  if(lenBusy||!navigator.onLine)return;lenBusy=true;let down=0;
+  const st=$("#slen"),todo=SONGS.filter((s,i)=>!minsOf(i)&&!lenTried[s[2]]);
+  for(let k=0;k<todo.length&&!$("#setb").hidden;k++){
+    const s=todo[k];st.textContent="Finding song lengths: "+(k+1)+" of "+todo.length;
+    const sec=await findLen(s[0],s[1]);
+    if(sec<0){if(++down>2)break}else{down=0;lenTried[s[2]]=1;if(sec>0&&!LENS[s[2]]){setLen(s[2],sec/60);if(!$("#setb").hidden)renderPicks()}}
+    if(k<todo.length-1)await new Promise(r=>setTimeout(r,3100));
+  }
+  lenBusy=false;const no=SONGS.filter((s,i)=>!minsOf(i)).length;
+  st.textContent=no?no+" song"+(no===1?" has":"s have")+" no length yet. To type one in, go to Edit list, then Edit.":"";
+}
 /* Set lists. Each song is kept by id and title, so a set still finds its songs after a delete and re-import */
 let SETS=[],curSet=null,draft=null,setOrder=false,setArm=0,stayRead=false;
 try{const x=JSON.parse(localStorage.getItem("lib:sets")||"[]");if(Array.isArray(x))SETS=x.filter(s=>s&&s.id&&Array.isArray(s.songs))}catch(e){}
@@ -1502,7 +1550,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefine
 function setName(t,skip){const has=x=>SETS.some(s=>s.id!==skip&&nrm(s.name)===nrm(x));if(!has(t))return t;let v=2;while(has(t+" ("+v+")"))v++;return t+" ("+v+")"}
 function renderSets(){
   const b=$("#setchips");b.textContent="";b.hidden=!SETS.length;
-  SETS.forEach(s=>{const c=el("button",s.name+" · "+setSongs(s).length);c.dataset.set=s.id;c.setAttribute("aria-label","Set list "+s.name+", "+count(setSongs(s).length));b.append(c)});
+  SETS.forEach(s=>{const c=el("button",s.name+" · "+minsLabel(setSongs(s).map(x=>x.i)));c.dataset.set=s.id;c.setAttribute("aria-label","Set list "+s.name+", "+count(setSongs(s).length));b.append(c)});
   $("#setnew").textContent=draft&&!draft.id&&draft.picks.length?"Carry on with new set list":"Create set list";
 }
 function songRow(i,num){
@@ -1517,25 +1565,25 @@ function showSet(s){
     if(setOrder){
       li.className="ed";row[1].className="w";li.append(...row);
       [["Up","up"],["Down","down"],["Remove","rm"]].forEach(([t,a])=>{const b=el("button",t);b.dataset.act=a;b.dataset.k=x.k;b.setAttribute("aria-label",t+" "+SONGS[x.i][0]);li.append(b)});
-    }else{const b=el("button");b.dataset.p=p+1;b.append(...row);if(load(x.i).chart)b.append(el("span","Key "+keyLabel(x.i),"has"));li.append(b)}
+    }else{const b=el("button");b.dataset.p=p+1;b.append(...row);b.append(el("span",(load(x.i).chart?"Key "+keyLabel(x.i)+" · ":"")+minText(x.i),"has"));li.append(b)}
     L.append(li);
   });
   const gone=s.songs.length-X.length;
-  $("#setmsg").textContent=(X.length?"":"No songs in this set yet. ")+(gone?count(gone)+" from this set "+(gone===1?"is":"are")+" not in your library now.":"");
+  $("#setmsg").textContent=(X.length?count(X.length)+", "+minsLabel(X.map(x=>x.i))+". ":"No songs in this set yet. ")+(gone?count(gone)+" from this set "+(gone===1?"is":"are")+" not in your library now.":"");
   $("#setstart").hidden=!X.length||setOrder;$("#setord").hidden=X.length<1;$("#setord").textContent=setOrder?"Done":"Change order";$("#setord").className=setOrder?"go":"";
   $("#setdel").textContent="Delete set";$("#setdel").removeAttribute("style");setArm=0;$("#setv").dataset.id=s.id;
 }
 function showBuilder(){
-  hideMains();$("#setb").hidden=false;$("#title").textContent=draft.id?"Edit set list":"New set list";$("#sname").value=draft.name;$("#sq").value="";$("#sbmsg").textContent="";renderPicks();
+  hideMains();$("#setb").hidden=false;$("#title").textContent=draft.id?"Edit set list":"New set list";$("#sname").value=draft.name;$("#sq").value="";$("#sbmsg").textContent="";renderPicks();fillLens();
 }
 function renderPicks(){
   const L=$("#slist"),q=$("#sq").value.toLowerCase();L.textContent="";
   SONGS.map((s,i)=>i).filter(i=>(SONGS[i][0]+" "+SONGS[i][1]).toLowerCase().includes(q)).sort((a,b)=>nrm(SONGS[a][0]).localeCompare(nrm(SONGS[b][0]))).forEach(i=>{
     const id=SONGS[i][2],p=draft.picks.indexOf(id),li=el("li"),b=el("button","",p>=0?"picked":""),r=songRow(i,p>=0?p+1:"+");
-    b.dataset.id=id;b.setAttribute("aria-pressed",p>=0?"true":"false");b.append(...r);li.append(b);L.append(li);
+    b.dataset.id=id;b.setAttribute("aria-pressed",p>=0?"true":"false");b.append(...r,el("span",minText(i),"has"));li.append(b);L.append(li);
   });
   if(!L.children.length)L.textContent="No songs found.";
-  $("#ssave").textContent="Save set ("+draft.picks.length+")";
+  $("#ssave").textContent="Save set ("+draft.picks.length+")";$("#stime").textContent=minsLabel(draft.picks.map(id=>SONGS.findIndex(s=>s[2]===id)).filter(i=>i>=0));
 }
 $("#setnew").onclick=()=>{if(!draft||draft.id||!draft.picks.length)draft={id:null,name:"",picks:[]};draftSave();location.hash="setbuild"};
 $("#setchips").onclick=e=>{const b=e.target.closest("button");if(b){setOrder=false;location.hash="set-"+b.dataset.set}};
