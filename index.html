@@ -5,23 +5,23 @@
 <title>Lyrich</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-mask.png">
-<meta name="theme-color" content="#F3D350">
+<link rel="icon" href="icon-p192.png">
+<link rel="apple-touch-icon" href="icon-pmask.png">
+<meta name="theme-color" content="#5B2A9D">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;600&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:light dark;
-  --bg:#eef1f4;--ink:#17202b;--dim:#68737f;--accent:#1f6f8b;--panel:#e0e6ec;--line:#c7d0d9;--chord:#a1481f;
+  --bg:#f3f0f8;--ink:#1f1829;--dim:#6a6177;--accent:#6b2fb3;--panel:#e7dff2;--line:#cfc4de;--chord:#a1481f;
   --serif:"Newsreader",Georgia,"Times New Roman",serif;--sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){--bg:#10161e;--ink:#e6ebf1;--dim:#8793a1;--accent:#7cc4e0;--panel:#19212c;--line:#2a3544;--chord:#f0a56e;color-scheme:dark}
+  :root:not([data-theme="light"]){--bg:#150f1f;--ink:#ece7f3;--dim:#9c90ae;--accent:#c4a1f7;--panel:#21182f;--line:#3a2d4f;--chord:#f0a56e;color-scheme:dark}
 }
-:root[data-theme="dark"]{--bg:#10161e;--ink:#e6ebf1;--dim:#8793a1;--accent:#7cc4e0;--panel:#19212c;--line:#2a3544;--chord:#f0a56e;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#150f1f;--ink:#ece7f3;--dim:#9c90ae;--accent:#c4a1f7;--panel:#21182f;--line:#3a2d4f;--chord:#f0a56e;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100%}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--panel);border-bottom:1px solid var(--line);padding:.7rem 1rem;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
@@ -75,6 +75,11 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 #sbar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;background:var(--panel);border-top:1px solid var(--line);padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px))}
 #sbar input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem}
 #sbar #ssave{flex:1}
+.step{display:inline-flex;align-items:center;gap:.4rem}
+.step button{padding:.3rem .75rem;font-size:1.1rem}
+#lval{min-width:3.8rem;text-align:center;color:var(--ink)}
+#elen,.imin{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .6rem;width:4rem;box-sizing:border-box}
+.irow2 label.mins{flex:0 0 auto}
 #stime{font-size:1.15rem;white-space:nowrap}
 #etools #nl{flex:0 1 6.5rem}
 #sbmsg{flex:1 1 100%;font-size:.9rem}#sbmsg:empty{display:none}
@@ -194,7 +199,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <body>
 <header>
   <button id="back" hidden>Library</button>
-  <img class="logo" src="icon-192.png" alt="" width="34" height="34">
+  <img class="logo" src="icon-p192.png" alt="" width="34" height="34">
   <h1 id="title">Lyrich</h1>
   <button id="theme" aria-label="Change colour theme">Theme: Auto</button>
   <div id="tools" hidden style="display:flex;gap:.4rem">
@@ -213,7 +218,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:35, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:00, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
@@ -249,6 +254,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div class="row">
       <label>Original key <select id="orig"></select></label>
       <label><input type="checkbox" id="minor"> Minor</label>
+      <span class="step" role="group" aria-label="Song length"><button id="lless" aria-label="One minute shorter">−</button><span id="lval" role="status"></span><button id="lmore" aria-label="One minute longer">+</button></span>
       <button id="sing" class="go">Sing along</button>
       <button id="cread">Full screen</button>
       <button id="copy">Copy chart</button>
@@ -275,8 +281,9 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div id="sstage"></div>
   </div>
   <div id="ed" hidden>
-    <p class="brand"><img class="logo" src="icon-192.png" alt="" width="44" height="44">Lyrich</p>
+    <p class="brand"><img class="logo" src="icon-p192.png" alt="" width="44" height="44">Lyrich</p>
     <p class="empty">Paste your chart. Put chords on their own line above the lyric, or inline in square brackets such as [Am]. Section names like [Chorus] or Verse 1 stay as headings and are never listened for. Text pasted from Ultimate Guitar or similar sites is tidied automatically: markup such as [ch] and [tab] is removed and the chord spacing is kept. If a line is misread, start it with ^ to force a chord line or \ to force a lyric line. Start a line with ~ to mark it as a note that is shown but never sung.</p>
+    <p class="row"><label>Song length <input id="elen" type="number" inputmode="numeric" min="1" max="99" placeholder="?"> minutes</label></p>
     <textarea id="txt" aria-label="Chart text"></textarea>
     <p><button id="save" class="go">Save chart</button></p>
   </div>
@@ -459,7 +466,7 @@ function open(i){
   $("#imp").hidden=true;cur=i;data=load(i);if(data.chart&&data.orig===undefined)Object.assign(data,guess(data.chart));
   target=(data.last!==undefined?data.last:data.orig)||0;$("#minor").checked=!!data.minor;$("#title").textContent=SONGS[i][0];
   $("#menu").hidden=true;$("#song").hidden=false;closeStand();$("#read").hidden=true;$("#back").hidden=false;$("#tools").hidden=false;$("#ed").hidden=true;$("#view").hidden=false;$("#edit").textContent="Edit chart";$("#msg").textContent="";
-  fillKeys();renderChart();window.scrollTo(0,0);
+  fillKeys();renderChart();showLen();window.scrollTo(0,0);
 }
 function menu(){$("#imp").hidden=true;sstop();$("#read").hidden=true;$("#stand").hidden=true;$("#song").hidden=true;$("#menu").hidden=false;$("#back").hidden=true;$("#tools").hidden=true;$("#title").textContent="Lyrich";renderMenu()}
 function route(){asmHide();if(location.hash==="#assembly"){showAsmFolder();return}const am=location.hash.match(/^#asm-(\d+)$/);if(am&&asmAll()[am[1]-1]){openAsm(am[1]-1);return}if(location.hash==="#import"){showImport();return}const m=location.hash.match(/^#song-(\d+)$/);m&&SONGS[m[1]-1]?open(m[1]-1):menu()}
@@ -653,6 +660,8 @@ function findSongs(){
     [["Yes, both of all","both"],["No, keep the ones I have","keep"]].forEach(([t,v])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>box.querySelectorAll("select.ask").forEach(s=>{s.value=v});r.append(b)});
     box.appendChild(r);
   }
+  const minBox=(p,k)=>{const l=document.createElement("label"),b=document.createElement("input");l.className="mins";b.type="number";b.inputMode="numeric";b.min=1;b.max=99;b.id="im"+k;b.className="imin";b.placeholder="?";b.setAttribute("aria-label","Minutes long, "+(p.title||"chart "+(k+1)));
+    b.value=p.mins||(p.kind!=="ask"&&p.idx>=0?minsOf(p.idx):builtLen(p.title))||"";l.append(b,"min");return l};
   found.forEach((p,k)=>{
     if(p.kind==="same")return;
     const row=document.createElement("div");row.className="irow2";
@@ -664,7 +673,7 @@ function findSongs(){
       lab.htmlFor=sel.id;lab.textContent=p.title+len+". This is different from "+(lib?"the one you have":"the other one in this import")+why+". Import both versions?";
       sel.className="ask";
       [["Choose an answer",""],["Yes, import both","both"],[lib?"No, keep the one I have":"No, just the first one","keep"],[lib?"No, replace mine with this one":"No, just this one","swap"]].forEach(([t,v])=>sel.appendChild(new Option(t,v)));
-      row.append(lab,sel);box.appendChild(row);return;
+      row.append(lab,minBox(p,k),sel);box.appendChild(row);return;
     }
     const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!p.title;cb.id="ic"+k;
     lab.htmlFor=cb.id;lab.textContent=(p.title||"(no title found)")+len;
@@ -673,7 +682,7 @@ function findSongs(){
     SONGS.forEach((x,i)=>sel.appendChild(new Option((i+1)+". "+x[0]+(load(i).chart?" (replaces saved chart)":""),String(i))));
     sel.value=p.idx>=0?String(p.idx):(p.title?"new":"");
     sel.onchange=()=>{cb.checked=sel.value!==""};
-    row.append(cb,lab,sel);box.appendChild(row);
+    row.append(cb,lab,minBox(p,k),sel);box.appendChild(row);
   });
   const go=document.createElement("button");go.className="go";go.textContent=same===found.length?(isets.length?"Import":"Bring over the keys"):"Import selected";go.onclick=doImport;
   const gp=document.createElement("p");gp.appendChild(go);box.appendChild(gp);status();
@@ -690,6 +699,7 @@ function doImport(){
   });
   if(dup){say("Two charts are set for the same song. Change one of them, then import again.");return}
   let n=0,want=0,added=0,keys=0;
+  irows.forEach((p,k)=>{const b=$("#im"+k);if(b){const v=Math.ceil(+b.value)||0;p.mins=v&&v!==builtLen(p.title)?v:0}});
   const at={};
   const save=(pos,p)=>{const old=load(pos).last;want++;store(pos,{chart:p.chart,orig:p.orig,minor:p.minor,last:p.last!==null?p.last:old});if(load(pos).chart===p.chart)n++;if(p.mins)setLen(SONGS[pos][2],p.mins)};
   const fresh=p=>{const id=nid();SONGS.push([freeTitle(p.title||"Untitled"),p.artist||"",id]);try{localStorage.setItem("lib:next",String(id+1))}catch(e){}added++;save(SONGS.length-1,p);return SONGS.length-1};
@@ -1048,7 +1058,7 @@ new MutationObserver(()=>{$("#rstat").textContent=$("#sstatus").textContent;$("#
 $("#rtog").onclick=()=>{$("#read").classList.toggle("nobar");rmark(true)};
 let rt=0;
 addEventListener("resize",()=>{if(!$("#read").hidden){clearTimeout(rt);rt=setTimeout(buildRead,150)}});
-const THEMES=["auto","paper","black","dark"],TL={auto:"Auto",paper:"Black on white",black:"White on black",dark:"Dark blue"};
+const THEMES=["auto","paper","black","dark"],TL={auto:"Auto",paper:"Black on white",black:"White on black",dark:"Dark purple"};
 let thm="auto";try{thm=localStorage.getItem("theme")||"auto"}catch(e){}
 if(!THEMES.includes(thm))thm="auto";
 function applyTheme(){const r=document.documentElement;if(thm==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",thm);$("#theme").textContent="Theme: "+TL[thm]}
@@ -1498,12 +1508,13 @@ document.addEventListener("keydown",e=>{
 let LENS={},lenTried={},lenBusy=false;
 try{LENS=JSON.parse(localStorage.getItem("lib:len")||"{}")||{}}catch(e){}
 const lenSave=()=>{try{localStorage.setItem("lib:len",JSON.stringify(LENS))}catch(e){}};
-const builtLen=t=>{const L=window.LENGTHS||{},s=L[nrm(t)]||L[bare(t)];return s?Math.ceil(s/60):0};
+const BUILT={};Object.entries(window.LENGTH_LIST||{}).forEach(([m,l])=>l.split("|").forEach(t=>{BUILT[nrm(t)]=BUILT[bare(t)]=+m}));
+const builtLen=t=>BUILT[nrm(t)]||BUILT[bare(t)]||0;
 const minsOf=i=>LENS[SONGS[i][2]]||builtLen(SONGS[i][0]);
 const setLen=(id,m)=>{if(m>0)LENS[id]=Math.min(99,Math.ceil(m));else delete LENS[id];lenSave()};
 const minText=i=>{const m=minsOf(i);return m?m+" min":"? min"};
 function setMins(ix){let m=0,no=0;ix.forEach(i=>{const x=minsOf(i);x?m+=x:no++});return{m,no}}
-const minsLabel=ix=>{const{m,no}=setMins(ix);return m+" min"+(no?" + "+no+" unknown":"")};
+const minsLabel=ix=>{const{m,no}=setMins(ix);return m+(no?"+":"")+" min"};
 function pickLen(list,title,artist){
   const bad=/\b(live|karaoke|instrumental|remix|tribute|acapella|a cappella|cover|demo|mix|medley|backing|made famous|style of)\b/i;
   const tidy=s=>bare(s.replace(/\s+-\s+.*$/,"").replace(/\[.*?\]/g,"")),w=nrm(artist.replace(/^from\s+/i,"")).split(" ").filter(x=>x.length>2);
@@ -1524,6 +1535,10 @@ async function findLen(title,artist){
   }catch(e){}
   return up?0:-1;
 }
+function showLen(){const m=minsOf(cur);$("#lval").textContent=m?m+" min":"? min";$("#lless").disabled=m<2;$("#elen").value=m||""}
+const stepLen=d=>{setLen(SONGS[cur][2],Math.max(1,minsOf(cur)+d));showLen()};
+$("#lless").onclick=()=>stepLen(-1);$("#lmore").onclick=()=>stepLen(1);
+$("#elen").onchange=()=>{const m=+$("#elen").value;if(m!==minsOf(cur))setLen(SONGS[cur][2],m);showLen()};
 /* Looks up songs that have no length yet, while the set list builder is open. Only the title and artist are sent */
 async function fillLens(){
   if(lenBusy||!navigator.onLine)return;lenBusy=true;let down=0;
@@ -1535,7 +1550,7 @@ async function fillLens(){
     if(k<todo.length-1)await new Promise(r=>setTimeout(r,3100));
   }
   lenBusy=false;const no=SONGS.filter((s,i)=>!minsOf(i)).length;
-  st.textContent=no?no+" song"+(no===1?" has":"s have")+" no length yet. To type one in, go to Edit list, then Edit.":"";
+  st.textContent=no?no+" song"+(no===1?" has":"s have")+" no length yet. Open the song and use + and − to set one.":"";
 }
 /* Set lists. Each song is kept by id and title, so a set still finds its songs after a delete and re-import */
 let SETS=[],curSet=null,draft=null,setOrder=false,setArm=0,stayRead=false;
@@ -1569,7 +1584,7 @@ function showSet(s){
     L.append(li);
   });
   const gone=s.songs.length-X.length;
-  $("#setmsg").textContent=(X.length?count(X.length)+", "+minsLabel(X.map(x=>x.i))+". ":"No songs in this set yet. ")+(gone?count(gone)+" from this set "+(gone===1?"is":"are")+" not in your library now.":"");
+  $("#setmsg").textContent=(X.length?count(X.length)+", "+minsLabel(X.map(x=>x.i))+". ":"No songs in this set yet. ")+(n0=>n0?count(n0)+" in it "+(n0===1?"has":"have")+" no length yet, so it will run longer. ":"")(setMins(X.map(x=>x.i)).no)+(gone?count(gone)+" from this set "+(gone===1?"is":"are")+" not in your library now.":"");
   $("#setstart").hidden=!X.length||setOrder;$("#setord").hidden=X.length<1;$("#setord").textContent=setOrder?"Done":"Change order";$("#setord").className=setOrder?"go":"";
   $("#setdel").textContent="Delete set";$("#setdel").removeAttribute("style");setArm=0;$("#setv").dataset.id=s.id;
 }
