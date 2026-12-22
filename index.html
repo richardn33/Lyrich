@@ -214,6 +214,27 @@ li.ed .w{flex:1 1 11rem}
 li.ed button{display:inline-block;width:auto;border:1px solid var(--line);border-radius:6px;padding:.3rem .6rem;background:var(--btn);color:var(--btnink);border-color:var(--btnline)}
 li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:600}
 #etools input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .8rem;flex:1 1 9rem;min-width:0}
+/* Front screen */
+#theme{font-size:.75rem;font-weight:600;padding:.3rem .6rem;min-height:32px;border-radius:99px;display:inline-flex;align-items:center;gap:.35rem;background:none;color:var(--dim);border-color:var(--dim)}
+#theme::before{content:"";width:.8em;height:.8em;border-radius:50%;border:1.5px solid currentColor;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;margin-bottom:.9rem}
+.tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;min-height:5.2rem;padding:.6rem .4rem;border-radius:16px;font-size:.88rem;font-weight:600;line-height:1.15;text-align:center;text-wrap:balance}
+.tiles button::before{content:"";width:1.6rem;height:1.6rem;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.tiles button:active{transform:scale(.97)}
+@media (min-width:700px){.tiles{grid-template-columns:repeat(6,1fr)}}
+@media (max-height:500px){.tiles{grid-template-columns:repeat(6,1fr)}.tiles button{min-height:0;padding:.4rem .2rem;font-size:.75rem}.tiles button::before{width:1.1rem;height:1.1rem}}
+#pmsg:empty{display:none}#pmsg{margin:0 0 .8rem;font-size:.9rem}
+:root{--set:#9d1c5a;--setink:#fff;--setline:#9d1c5a}
+#setchips{gap:.4rem;margin-bottom:.9rem}
+#setchips::before{content:"Set lists";flex:0 0 100%;font-weight:600;font-size:.8rem}
+#setchips button{background:var(--set);color:var(--setink);border-color:var(--setline);border-radius:99px;font-size:.8rem;font-weight:600;padding:.35rem .85rem;min-height:36px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#asmbtn{font-size:.8rem;padding:.3rem .7rem}
+#setnew{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%206h11M4%2012h11M4%2018h7M18%2014v7M14.5%2017.5h7%22/%3E%3C/svg%3E")}
+#livebtn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%221.8%22%20fill%3D%22%23000%22/%3E%3Cpath%20d%3D%22M8.2%2015.8a5.4%205.4%200%200%201%200-7.600M15.8%208.2a5.4%205.4%200%200%201%200%207.600M5.3%2018.700a9.5%209.5%200%200%201%200-13.4M18.7%205.3a9.5%209.5%200%200%201%200%2013.4%22/%3E%3C/svg%3E")}
+#impbtn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v12M7%2010.5l5%205%205-5M4%2020h16%22/%3E%3C/svg%3E")}
+#editbtn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020l1-4.5L16.5%204l3.5%203.5L8.5%2019zM14%206.5l3.5%203.5%22/%3E%3C/svg%3E")}
+#cleanbtn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11%203l1.9%205.600L18.5%2010.5l-5.6%201.900L11%2018l-1.900-5.600L3.5%2010.5l5.600-1.900zM18.5%2016v5M16%2018.5h5%22/%3E%3C/svg%3E")}
+#packbtn{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202.5v19M3.8%207.2l16.4%209.600M20.2%207.2L3.8%2016.8M9.5%204L12%206.3%2014.5%204M9.5%2020l2.5-2.3%202.5%202.3%22/%3E%3C/svg%3E")}
 </style>
 </head>
 <body>
@@ -221,7 +242,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <button id="back" hidden>Library</button>
   <img class="logo" src="icon-p192.png" alt="" width="34" height="34">
   <h1 id="title">Lyrich</h1>
-  <button id="theme" aria-label="Change colour theme">Theme: Auto</button>
+  <button id="theme" aria-label="Change colour theme">Auto</button>
   <div id="tools" hidden style="display:flex;gap:.4rem">
     <button id="sm" aria-label="Smaller text">A−</button><button id="lg" aria-label="Larger text">A+</button>
     <button id="edit">Edit chart</button>
@@ -229,16 +250,17 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 </header>
 
 <main id="menu">
-  <div class="irow"><input id="q" type="search" placeholder="Search songs or artists" aria-label="Search songs"><button id="editbtn">Edit list</button><button id="impbtn" class="go">Import charts</button></div>
-  <div class="row"><button id="asmbtn" class="go">School assembly</button><button id="packbtn">Add Christmas pack (31 songs)</button><span id="pmsg" role="status"></span></div>
+  <div class="irow"><input id="q" type="search" placeholder="Search songs or artists" aria-label="Search songs"></div>
+  <div class="tiles"><button id="setnew">Create set list</button><button id="livebtn">Stream to audience</button><button id="impbtn">Import charts</button><button id="editbtn">Edit list</button><button id="cleanbtn">Clean up the lyrics</button><button id="packbtn" aria-label="Add Christmas pack, 31 songs">Christmas pack</button></div>
+  <p id="pmsg" class="empty" role="status"></p>
   <div id="etools" hidden>
     <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><input id="nl" type="number" inputmode="numeric" min="1" max="99" placeholder="Minutes" aria-label="Length in minutes"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
     <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
-  <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button><button id="cleanbtn">Clean up the lyrics</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 13:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 14:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
@@ -1167,7 +1189,7 @@ addEventListener("resize",()=>{if(!$("#read").hidden){clearTimeout(rt);rt=setTim
 const THEMES=["auto","paper","black","dark"],TL={auto:"Auto",paper:"Black on white",black:"White on black",dark:"Dark purple"};
 let thm="auto";try{thm=localStorage.getItem("theme")||"auto"}catch(e){}
 if(!THEMES.includes(thm))thm="auto";
-function applyTheme(){const r=document.documentElement;if(thm==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",thm);$("#theme").textContent="Theme: "+TL[thm]}
+function applyTheme(){const r=document.documentElement;if(thm==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",thm);const b=$("#theme");b.textContent=TL[thm];b.setAttribute("aria-label","Colour theme: "+TL[thm]+". Tap to change")}
 $("#theme").onclick=()=>{thm=THEMES[(THEMES.indexOf(thm)+1)%THEMES.length];try{localStorage.setItem("theme",thm)}catch(e){}if(thm==="black"||thm==="paper")setDark(thm==="black");applyTheme()};
 /* The full-screen reader keeps its own choice, so it can be flipped in the middle of a song */
 function setDark(on){$("#read").classList.toggle("dark",on);$("#rdark").textContent=on?"Black on white":"White on black";try{localStorage.setItem("rdark",on?"1":"0")}catch(e){}}
