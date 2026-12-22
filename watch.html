@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sing along</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#5B2A9D">
+<link rel="icon" href="icon-p192.png">
+<style>
+:root{--bg:#fff;--ink:#000;--dim:#767676;--now:#eee4fb;--edge:#5b2a9d;--chord:#5b2a9d;color-scheme:light}
+:root.dark{--bg:#000;--ink:#fff;--dim:#8f8f8f;--now:#2a1546;--edge:#c9a8ff;--chord:#c9a8ff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{display:flex;gap:.5rem;align-items:center;padding:.5rem .8rem;padding-top:calc(.5rem + env(safe-area-inset-top,0px));background:#45177f;color:#fff}
+header h1{flex:1;min-width:0;font-size:1.05rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{font:600 1rem system-ui,sans-serif;background:none;color:#fff;border:1px solid #ffffff90;border-radius:8px;min-width:44px;min-height:40px}
+header button[aria-pressed=true]{background:#fff;color:#45177f}
+#st{font-size:.8rem;white-space:nowrap}
+#st::before{content:"";display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#aaa;margin-right:.35rem}
+#st.on::before{background:#5fe08a}
+#words{flex:1;overflow-y:auto;padding:28vh 1rem 60vh;font-size:var(--fs,1.7rem);line-height:1.35;overflow-wrap:break-word;-webkit-overflow-scrolling:touch}
+#words div{padding:.12em .5rem;border-left:.3rem solid transparent}
+#words .l{font-weight:600;color:var(--dim)}
+#words .l.near{color:var(--ink)}
+#words .l.now{color:var(--ink);background:var(--now);border-left-color:var(--edge);border-radius:0 8px 8px 0}
+#words .c{font-size:.66em;font-weight:700;color:var(--chord);white-space:pre-wrap}
+#words .w{display:inline-block;white-space:nowrap}
+#words .g{display:inline-block;vertical-align:bottom}
+#words .g b{display:block;font-size:.66em;line-height:1.15;font-weight:700;color:var(--chord);padding-right:.45em;min-height:1.15em}
+#words .h{font-size:.75em;color:var(--dim);font-weight:700}
+#words .gap{height:.9em}
+#wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;gap:.8rem}
+#wait img{width:96px;height:96px;border-radius:22%}
+#wait p{font-size:1.35rem;font-weight:600;margin:0;max-width:22rem}
+#wait small{color:var(--dim);font-size:1rem;max-width:20rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="ti">Sing along</h1><span id="st" role="status">Connecting</span><button id="chb" aria-pressed="false" hidden>Chords</button><button id="sm" aria-label="Smaller words">A−</button><button id="lg" aria-label="Larger words">A+</button></header>
+<main id="words" hidden></main>
+<main id="wait"><img src="icon-p192.png" alt=""><p id="wt">Connecting...</p><small id="ws">The words will appear here by themselves.</small></main>
+<script src="live.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let song = null, pos = null, room = null, fs = 1.7, lastHeard = 0, held = 0;
+try { fs = +localStorage.getItem("watch:fs") || 1.7; } catch (e) {}
+const clear = () => { const w = $("#words"); while (w.firstChild) w.firstChild.remove(); };
+const row = (cls, text, i) => { const d = document.createElement("div"); d.className = cls; d.dataset.i = i; d.textContent = text || "\u00a0"; $("#words").append(d); };
+let chords = /[?&]chords\b/.test(location.search);
+/* Words with small chords over them. Each chord is tied to its syllable, so lines can wrap at any size */
+function sung(c, l, i) {
+  const d = document.createElement("div"); d.className = "l"; d.dataset.i = i;
+  const at = [...c.matchAll(/\S+/g)].map(m => ({ p: m.index, t: m[0] })), words = [...l.matchAll(/\S+/g)].map(m => ({ p: m.index, e: m.index + m[0].length, t: m[0] }));
+  const seg = (box, ch, t) => { const g = document.createElement("span"), b = document.createElement("b"); g.className = "g"; b.textContent = ch || "\u00a0"; g.append(b, t || "\u00a0"); box.append(g); };
+  const box = () => { const w = document.createElement("span"); w.className = "w"; if (d.childNodes.length) d.append(" "); d.append(w); return w; };
+  words.forEach((w, n) => {
+    const from = n ? words[n - 1].e : 0, near = at.filter(x => x.p >= from && x.p < w.p), last = near.pop();
+    near.forEach(x => seg(box(), x.t, ""));
+    const cuts = at.filter(x => x.p >= w.p && x.p < w.e), b = box();
+    if (last && cuts.length && cuts[0].p === w.p) { b.remove(); seg(box(), last.t, ""); return part(box(), w, cuts); }
+    if (last) cuts.unshift({ p: w.p, t: last.t });
+    part(b, w, cuts);
+  });
+  function part(b, w, cuts) {
+    if (!cuts.length || cuts[0].p > w.p) seg(b, "", w.t.slice(0, (cuts[0] ? cuts[0].p : w.e) - w.p));
+    cuts.forEach((x, k) => seg(b, x.t, w.t.slice(x.p - w.p, (cuts[k + 1] ? cuts[k + 1].p : w.e) - w.p)));
+  }
+  const end = words.length ? words[words.length - 1].e : 0; at.filter(x => x.p >= end).forEach(x => seg(box(), x.t, ""));
+  $("#words").append(d);
+}
+function build() {
+  clear(); if (!song) return;
+  $("#words").style.setProperty("--fs", fs + "rem");
+  const R = song.rows, gap = () => { const e = $("#words").lastChild; if (e && e.className !== "gap") row("gap", "", -1); };
+  for (let k = 0; k < R.length; k++) {
+    const [t, x, i] = R[k], n = R[k + 1];
+    if (t === "l" && x.trim()) row("l", x.trim(), i);
+    else if (t === "c") { if (!chords) continue; if (n && n[0] === "l" && n[2] === i && i >= 0) { sung(x, n[1], i); k++; } else row("c", x.trim(), -1); }
+    else if (t === "h" && chords) { gap(); row("h", x.trim(), -1); }
+    else gap();
+  }
+}
+function mark(jump) {
+  const w = $("#words"); let first = null;
+  [...w.children].forEach(e => { const i = +e.dataset.i, on = i === pos.i; e.classList.toggle("now", on); e.classList.toggle("near", i >= 0 && i > pos.i && i <= pos.i + 2); if (on && !first) first = e; });
+  if (first && Date.now() > held) w.scrollTo({ top: first.offsetTop - w.offsetTop - w.clientHeight * .3, behavior: jump ? "auto" : "smooth" });
+}
+function show() {
+  const live = song && pos && !pos.end && pos.s && pos.s === song.s;
+  $("#words").hidden = !live; $("#chb").hidden = !live; $("#wait").hidden = !!live;
+  $("#ti").textContent = live ? song.t : "Sing along";
+  document.documentElement.classList.toggle("dark", !!(pos && pos.d));
+  if (!live) $("#wt").textContent = !pos ? (room && room.up() ? "Waiting for the show to start" : "Connecting...") : pos.end ? "That's all for now. Thank you for singing!" : pos.s ? "Here comes the next song..." : "Next song coming up";
+  return live;
+}
+let shownSong = null, shownAt = -9;
+function heard(d) {
+  lastHeard = Date.now();
+  if (d.kind === "song") song = d; else pos = d;
+  const live = show(); status();
+  if (!live) { shownSong = null; return; }
+  const tag = song.s + "|" + song.n0;
+  if (tag !== shownSong) { build(); shownSong = tag; held = 0; shownAt = -9; }
+  if (pos.i !== shownAt) { mark(shownAt === -9); shownAt = pos.i; }
+}
+function status() {
+  const s = $("#st"), up = room && room.up(), fresh = Date.now() - lastHeard < 16000;
+  s.className = up && fresh && pos && !pos.end ? "on" : "";
+  s.textContent = !up ? "Connecting" : !pos || pos.end ? "Waiting" : fresh ? "Live" : "Catching up";
+  if (!pos) show();
+}
+setInterval(status, 2000);
+const size = f => { fs = Math.max(1, Math.min(5, Math.round(fs * f * 100) / 100)); try { localStorage.setItem("watch:fs", fs); } catch (e) {} if (song && shownSong) { build(); mark(true); } };
+$("#sm").onclick = () => size(1 / 1.15); $("#lg").onclick = () => size(1.15);
+const chb = () => { $("#chb").setAttribute("aria-pressed", chords); }; chb();
+$("#chb").onclick = () => { chords = !chords; chb(); build(); mark(true); };
+// someone reading ahead keeps their place for a few seconds
+["touchmove", "wheel"].forEach(e => $("#words").addEventListener(e, () => { held = Date.now() + 5000; }, { passive: true }));
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (song && shownSong) { build(); mark(true); } }, 150); });
+let lock; const awake = async () => { if (!navigator.wakeLock || document.hidden || (lock && !lock.released)) return; try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
+awake(); addEventListener("pointerdown", awake); document.addEventListener("visibilitychange", awake);
+addEventListener("hashchange", () => location.reload());
+(async () => {
+  try { room = await Live.watch(location.hash.slice(1), heard, status); status(); }
+  catch (e) { $("#wt").textContent = "This link isn't complete"; $("#ws").textContent = "Scan the code again, or ask for the link."; $("#st").textContent = ""; }
+})();
+</script>
+</body>
+</html>

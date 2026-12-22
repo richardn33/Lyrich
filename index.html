@@ -93,6 +93,13 @@ li.ed button{border-width:1px}
 #slist .picked .n{background:#45177f;color:#fff;box-shadow:0 0 0 1px var(--ink);font-weight:600}
 #setnext{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}
+#castqr{max-width:20rem;margin:.5rem auto 1rem;background:#fff;border-radius:12px;overflow:hidden}
+#castqr svg{display:block;width:100%;height:auto}
+#castqr:fullscreen{max-width:none;margin:0;border-radius:0;display:flex;align-items:center;justify-content:center}
+#castqr:fullscreen svg{width:min(100vw,100vh);height:min(100vw,100vh)}
+#castlink{width:100%;box-sizing:border-box;font:.85rem var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;margin-bottom:.6rem}
+#rlivedot{position:fixed;top:calc(.45rem + env(safe-area-inset-top,0px));left:.5rem;z-index:26;background:#b3261e;color:#fff;font:700 .7rem var(--sans);border-radius:5px;padding:.2rem .4rem;pointer-events:none}
+#read:not(.nobar) #rlivedot{top:auto;bottom:.5rem}
 #rend{padding:2.5rem 0 1rem;text-align:center}
 #rend button{font:600 1.35rem var(--sans);padding:1.1rem 1.5rem;border-radius:12px;background:#000;color:#fff;border:2px solid #000;max-width:100%}
 #read.dark #rend button{background:#fff;color:#000;border-color:#fff}
@@ -224,10 +231,10 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><input id="nl" type="number" inputmode="numeric" min="1" max="99" placeholder="Minutes" aria-label="Length in minutes"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
     <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
-  <div class="row"><button id="setnew" class="go">Create set list</button></div>
+  <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:45, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 10:15, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
@@ -243,6 +250,19 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <p id="slen" class="empty" role="status" style="margin:.2rem 0"></p>
   <ul id="slist"></ul>
   <div id="sbar"><span id="sbmsg" role="status"></span><input id="sname" placeholder="Name this set" aria-label="Set list name" maxlength="60"><strong id="stime" role="status" aria-label="Set length"></strong><button id="ssave" class="go">Save set</button><button id="scancel">Cancel</button></div>
+</main>
+
+<main id="castv" hidden>
+  <div class="row"><button id="castgo" class="go">Start streaming</button></div>
+  <p id="castst" class="empty" role="status"></p>
+  <div class="row"><button id="castl">Lyrics only</button><button id="castc">Lyrics and chords</button></div>
+  <p id="castwhich" class="empty" style="margin:0"></p>
+  <div id="castqr" role="img"></div>
+  <input id="castlink" readonly aria-label="Audience link">
+  <div class="row"><button id="castcopy">Copy link</button><button id="castshare">Share link</button><button id="castbig">QR code full screen</button></div>
+  <p id="castmsg" class="empty" role="status"></p>
+  <p class="empty">The audience needs no app or account. It works on Wi-Fi, 4G or 5G. Both streams run together, and each has its own link and QR code. The links stay the same, so you can print the codes. The words are only sent while you are streaming.</p>
+  <div class="row"><button id="castnew">Make new links</button></div>
 </main>
 
 <main id="imp" hidden>
@@ -336,6 +356,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 </div>
 
 <div id="read" hidden>
+  <span id="rlivedot" hidden>LIVE</span>
   <button id="rtog" aria-label="Show or hide the menu">☰</button>
   <div id="rbar">
     <button id="rclose">Close</button>
@@ -346,6 +367,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <button id="rprev">Back</button>
     <button id="rnext">Skip</button>
     <button id="rsong" hidden>Next song</button>
+    <button id="rlive">Stream</button>
     <select id="rmode" aria-label="How to listen"><option value="timed">Timed auto-scroll (no mic)</option><option value="voice">Listen for singing</option><option value="dict">Match the words you sing</option><option value="manual">Pedal or tap only</option></select>
     <button id="rperm" hidden>Permissions</button>
     <button id="rgo">Start</button>
@@ -357,6 +379,8 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <script src="site.js"></script>
 <script src="pack.js"></script>
 <script src="lengths.js"></script>
+<script src="qr.js"></script>
+<script src="live.js"></script>
 <script>
 const DEF=[
 ["Fly Me To the Moon","Johnny Mathis"],["Virtual Insanity","Jamiroquai"],["It Must Be Love","Madness"],["Just the Two of Us","Bill Withers"],
@@ -1605,7 +1629,7 @@ function renderSets(){
 function songRow(i,num){
   const s=SONGS[i],n=el("span",num,"n"),w=el("span");w.append(el("span",s[0],"t"),el("span",s[1],"a"));return[n,w];
 }
-function hideMains(){sstop();["#menu","#song","#imp","#read","#setv","#setb"].forEach(s=>$(s).hidden=true);$("#back").hidden=false;$("#tools").hidden=true;window.scrollTo(0,0)}
+function hideMains(){sstop();["#menu","#song","#imp","#read","#setv","#setb","#castv"].forEach(s=>$(s).hidden=true);$("#back").hidden=false;$("#tools").hidden=true;window.scrollTo(0,0)}
 function showSet(s){
   hideMains();curSet=null;$("#setv").hidden=false;$("#title").textContent=s.name;
   const L=$("#setlist"),X=setSongs(s);L.textContent="";
@@ -1684,8 +1708,9 @@ $("#rsong").onclick=()=>{autoGo=true;setStep(1)};
 $("#back").onclick=()=>{location.hash=curSet?"set-"+curSet.s.id:!$("#setb").hidden&&draft&&draft.id?"set-"+draft.id:"menu"};
 const route0=route;
 route=function(){
-  $("#setv").hidden=true;$("#setb").hidden=true;curSet=null;const h=location.hash,again=autoGo;autoGo=false;
+  $("#setv").hidden=true;$("#setb").hidden=true;$("#castv").hidden=true;curSet=null;const h=location.hash,again=autoGo;autoGo=false;
   let m;
+  if(h==="#stream"){asmHide();setNav();showCast();return}
   if(h==="#setbuild"&&draft){asmHide();setNav();showBuilder();return}
   if(m=h.match(/^#set-([a-z0-9]+)(?:-(\d+))?$/)){
     const s=SETS.find(x=>x.id===m[1]);
@@ -1710,6 +1735,63 @@ function setsImport(list){
     SETS.push({id:Date.now().toString(36)+n,name:setName(x.name),songs:x.songs.map(r=>{const i=songOf(r);return{id:i>=0?SONGS[i][2]:-1,t:r.t}})});n++});
   if(n)setsSave();return n;
 }
+/* Stream: the audience follows the full-screen lyrics on their own phones, at watch.html */
+let ROOM=null,cast=null,castSong="",castPos="",castN=0,castBeat=0,roomArm=0,castCh=false;
+try{ROOM=JSON.parse(localStorage.getItem("lib:room")||"null")}catch(e){}
+const roomSave=()=>{try{localStorage.setItem("lib:room",JSON.stringify(ROOM))}catch(e){}};
+const roomLink=()=>new URL("watch.html",location.href.split(/[?#]/)[0]).href+(castCh?"?chords":"")+"#"+ROOM.code;
+function castNow(){
+  if($("#song").hidden||($("#read").hidden&&$("#stand").hidden)||!sl.length)return null;
+  return{t:SONGS[cur][0],rows:readRows().map(r=>[r.t,r.s,r.i])};
+}
+/* Looks at the screen several times a second and sends what changed. A repeat every 5 seconds catches up anyone who dropped out */
+function castTick(){
+  if(!cast)return;
+  const x=castNow(),key=x?SONGS[cur][2]+"|"+target+"|"+(data.chart||"").length:"",now=Date.now(),beat=now-castBeat>5000;
+  if(x&&key!==castSong){castN=now;cast.send("song",{s:SONGS[cur][2]+"-"+castN,n0:castN,...x})}
+  castSong=key;
+  const p={s:x?SONGS[cur][2]+"-"+castN:0,i:x?si:-1,d:$("#read").classList.contains("dark")?1:0},ps=JSON.stringify(p);
+  if(ps!==castPos||beat){castPos=ps;castBeat=now;cast.send("pos",p)}
+}
+setInterval(castTick,120);
+function castShow(){
+  const up=cast?cast.up():0,on=!!cast;
+  $("#livebtn").textContent=on?(up?"\u25cf Streaming live":"\u25cf Streaming: no signal"):"Stream to audience";
+  $("#rlive").textContent=on?"Stop streaming":"Stream";$("#rlivedot").hidden=!on;$("#rlivedot").textContent=up?"LIVE":"NO SIGNAL";
+  $("#castgo").textContent=on?"Stop streaming":"Start streaming";
+  $("#castst").textContent=!on?"Not streaming.":up?"Streaming. Open a song full screen and the words appear on everyone's phone.":"Trying to connect. Check this phone has a signal.";
+}
+async function castStart(){
+  if(cast)return;if(!ROOM){ROOM=await Live.newRoom();}ROOM.on=1;roomSave();castSong=castPos="";
+  cast=await Live.host(ROOM,castShow);castShow();castTick();
+}
+async function castStop(){const c=cast;cast=null;if(ROOM){ROOM.on=0;roomSave()}castShow();if(c)await c.stop()}
+function castQR(){
+  const q=qrcode(0,"M");q.addData(roomLink());q.make();
+  $("#castqr").innerHTML=q.createSvgTag({cellSize:8,margin:32,scalable:true});$("#castlink").value=roomLink();$("#castmsg").textContent="";
+  $("#castl").className=castCh?"":"on";$("#castc").className=castCh?"on":"";$("#castl").setAttribute("aria-pressed",!castCh);$("#castc").setAttribute("aria-pressed",castCh);
+  $("#castwhich").textContent=castCh?"For guitarists and other players: words with small chords above.":"For singers: just the words.";
+  $("#castqr").setAttribute("aria-label","QR code: "+(castCh?"lyrics and chords":"lyrics only"));
+}
+async function showCast(){
+  hideMains();$("#castv").hidden=false;$("#title").textContent="Stream to audience";roomArm=0;$("#castnew").textContent="Make new links";
+  if(!ROOM){try{ROOM=await Live.newRoom();roomSave()}catch(e){$("#castst").textContent="Streaming isn't available in this browser. Try Chrome.";return}}
+  castQR();castShow();
+}
+$("#livebtn").onclick=()=>{location.hash="stream"};
+$("#castgo").onclick=()=>cast?castStop():castStart();
+$("#rlive").onclick=()=>cast?castStop():castStart();
+$("#castl").onclick=()=>{castCh=false;castQR()};$("#castc").onclick=()=>{castCh=true;castQR()};
+$("#castcopy").onclick=async()=>{try{await navigator.clipboard.writeText(roomLink());$("#castmsg").textContent="Link copied."}catch(e){$("#castlink").select();$("#castmsg").textContent="Select the link and copy it."}};
+$("#castshare").hidden=!navigator.share;
+$("#castshare").onclick=()=>navigator.share({title:"Sing along",text:castCh?"Words and chords:":"Follow the words here:",url:roomLink()}).catch(()=>{});
+$("#castbig").onclick=()=>{const e=$("#castqr");if(document.fullscreenElement)document.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen().catch(()=>{})};
+$("#castqr").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen()};
+$("#castnew").onclick=async()=>{
+  if(!roomArm){roomArm=1;$("#castnew").textContent="Tap again: the old links and QR codes will stop working";return}
+  const was=!!cast;await castStop();ROOM=await Live.newRoom();roomSave();roomArm=0;$("#castnew").textContent="Make new links";castQR();$("#castmsg").textContent="New links made.";if(was)castStart();
+};
+castShow();if(ROOM&&ROOM.on)castStart().catch(()=>{});
 addEventListener("hashchange",()=>route());
 $("#minor").checked=false;route();
 </script>
