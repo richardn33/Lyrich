@@ -93,6 +93,9 @@ li.ed button{border-width:1px}
 #slist .picked .n{background:#45177f;color:#fff;box-shadow:0 0 0 1px var(--ink);font-weight:600}
 #setnext{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}
+#rend{padding:2.5rem 0 1rem;text-align:center}
+#rend button{font:600 1.35rem var(--sans);padding:1.1rem 1.5rem;border-radius:12px;background:#000;color:#fff;border:2px solid #000;max-width:100%}
+#read.dark #rend button{background:#fff;color:#000;border-color:#fff}
 .logo{display:block;flex:none;border-radius:22%}
 .brand{display:flex;align-items:center;gap:.6rem;font:600 1.5rem var(--serif);margin:.2rem 0 .8rem}
 @media (max-height:500px){header .logo{width:24px;height:24px}}
@@ -224,12 +227,13 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:15, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:45, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
   <div class="row"><button id="setstart" class="go">Start set</button><button id="setord">Change order</button><button id="setedit">Add or remove songs</button><button id="setdel">Delete set</button></div>
   <p id="setmsg" class="empty" role="status"></p>
+  <p id="setready" class="empty" role="status"></p>
   <ul id="setlist"></ul>
 </main>
 
@@ -848,7 +852,12 @@ function sgoTo(i,manual,rem){
   ssung=0;squiet=0;slock=performance.now()+350;
   /* a pedal or tap skip keeps the last word heard, which may already be the first word of the new line */
   sbase=manual?Math.max(sbase,swords-1):swords;prevRem=manual?[]:(rem||[]);
-  if(i>=sl.length){sstop("Finished. Press Start to sing it again from the top.");si=0;smark();return}
+  if(i>=sl.length){
+    if(curSet&&!$("#read").hidden){
+      if(manual&&si>=sl.length){endGo();return}
+      sstop("Finished.");si=sl.length;smark();const e=$("#rend");if(e)e.scrollIntoView({block:"center",behavior:"smooth"});return
+    }
+    sstop("Finished. Press Start to sing it again from the top.");si=0;smark();return}
   si=Math.max(0,i);smark();
 }
 function sneed(){
@@ -856,15 +865,17 @@ function sneed(){
   return Math.max(900,n*280*($("#space").value/10));
 }
 async function sstart(){
+  if(si>=sl.length){si=0;smark()}
   slisten=$("#smode").value;
-  if(slisten==="timed"){srun=true;slast=performance.now();ssung=0;slock=slast+350;$("#sgo").textContent="Stop";sstatus("Auto-scrolling with no microphone. Use Pace to speed up (lower) or slow down (higher), or tap a line to jump.");stimer=setInterval(timedTick,100);return}
+  if(slisten==="timed"){srun=true;slast=performance.now();ssung=0;slock=slast+350;$("#sgo").textContent="Stop";sstatus("Auto-scrolling with no microphone. Use Pace to speed up (lower) or slow down (higher), or tap a line to jump.");stimer=setInterval(timedTick,100);ranOK();return}
   if(slisten==="dict"){
     if(!dict){if(!dictDone){sstatus("Dictation is still loading. Wait a few seconds, then press Start again.");return}sstatus("Dictation isn’t available in this browser. Open the page in Chrome, or choose another listening mode.");return}
-    dfinal="";dpart="";swords=0;sbase=0;srun=true;$("#sgo").textContent="Stop";sstatus("Listening for the words. Sing the highlighted line.");
-    dict.start().catch(e=>{sstop();sstatus("Dictation is blocked ("+(e&&e.code||"declined")+"). Allow the microphone for this site in your browser settings, then press Start. Your pedal and taps still work.")});
+    dfinal="";dpart="";swords=0;sbase=0;srun=true;$("#sgo").textContent="Stop";sstatus("Getting the listener ready...");
+    if(dict.setLines)dict.setLines(sl.map(x=>x.l));
+    dict.start().then(ok=>{if(ok!==false&&srun)sstatus("Listening for the words. Sing the highlighted line.");if(ok!==false)ranOK()}).catch(e=>{autoRun=false;$("#read").classList.remove("nobar");sstop();sstatus(dictErr(e)+" Your pedal and taps still work.")});
     return;
   }
-  if($("#smode").value==="manual"){srun=true;$("#sgo").textContent="Stop";sstatus("Pedal or tap mode. Use your pedal or tap a line to move on.");return}
+  if($("#smode").value==="manual"){srun=true;$("#sgo").textContent="Stop";sstatus("Pedal or tap mode. Use your pedal or tap a line to move on.");ranOK();return}
   try{
     if($("#smode").value==="voice"){
       sstr=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -884,7 +895,7 @@ async function sstart(){
     const fp=document.featurePolicy,blocked=fp&&fp.allowsFeature&&!fp.allowsFeature("microphone");
     $("#smode").value="manual";slisten="manual";srun=true;$("#sgo").textContent="Stop";
     sstatus("The page can’t use the microphone ("+(e&&e.name||"error")+(blocked?"; the page host blocks it":"")+"), so it has switched to pedal and tap mode."+(dict?" Allow the microphone for this site in your browser settings, then try again.":""));return}
-  srun=true;$("#sgo").textContent="Stop";sstatus("Listening. Sing the highlighted line.");
+  srun=true;$("#sgo").textContent="Stop";sstatus("Listening. Sing the highlighted line.");ranOK();
 }
 function sstop(msg){
   if(srun&&slisten==="dict"&&dict)Promise.resolve(dict.stop()).catch(()=>{});
@@ -969,14 +980,17 @@ document.addEventListener("keydown",e=>{
   if(["ArrowRight","ArrowDown","PageDown"," ","Enter"].includes(e.key)){e.preventDefault();sgoTo(si+1,true)}
   else if(["ArrowLeft","ArrowUp","PageUp","Backspace"].includes(e.key)){e.preventDefault();sgoTo(si-1,true)}
 });
+const dictErr=e=>e&&e.code==="listener"?"The listener could not be loaded. It needs a signal the first time you use it. Try Start again.":"The microphone is blocked ("+(e&&e.code||"declined")+"). Allow the microphone for Lyrich in your browser settings, then press Start.";
+try{const v=localStorage.getItem("lib:mode")||"dict";if([...$("#smode").options].some(o=>o.value===v))$("#smode").value=v}catch(e){}
 let dict=null,dictDone=false,dfinal="",dpart="",slisten="";
 function dictIn(){if(srun&&slisten==="dict")swordsText(dfinal+" "+dpart)}
 (async()=>{
   try{if(window.claude&&claude.use)dict=await claude.use("dictation")}catch(e){dict=null}
   dictDone=true;
-  if(!dict)return;
+  if(!dict){if($("#smode").value==="dict")$("#smode").value="timed";return}
   dict.onPartial(({text})=>{dpart=text;dictIn()});
   dict.onFinal(({text})=>{dfinal+=" "+text;dpart="";dictIn()});
+  if(dict.onLoading)dict.onLoading(({text})=>{if(!$("#setv").hidden)$("#setready").textContent=text;if(srun&&slisten==="dict")sstatus(text);else if(arun)astat(text)});
   dict.onState(({state})=>{if(state==="idle"&&srun&&slisten==="dict"){srun=false;$("#sgo").textContent="Start";sstatus("Dictation stopped. Press Start to listen again.")}});
 })();
 /* Full-screen reading view: black on white, pinch or button zoom, follows the sing-along position */
@@ -1005,6 +1019,10 @@ function buildRead(){
       const cls=o.t==="c"?"rw c":o.t==="h"?"rw h":"rw",ps=wrapPair("",o.s,cols);
       if(!ps.length)mk("",cls,o.i);else ps.forEach(p=>mk(p[1],cls,o.i));
     }
+  }
+  if(curSet){
+    const n=setSongs(curSet.s)[curSet.p+1],e=document.createElement("div"),b=document.createElement("button");
+    e.id="rend";e.dataset.i=-1;b.textContent=n?"Next song: "+SONGS[n.i][0]:"End of set. Back to the list";e.append(b);st.appendChild(e);
   }
   $("#read").style.setProperty("--rfs",rfs+"px");
   rmark(true);
@@ -1046,20 +1064,29 @@ function closeRead(){
   try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
   if($("#stand").hidden)sstop();
 }
+/* Opens the full-screen lyrics already listening (or scrolling), in the mode used last */
+let autoRun=false;
+function goRead(){
+  openRead();if($("#read").hidden)return;
+  $("#read").classList.remove("nobar");
+  if(!srun){autoRun=true;sstart()}
+}
+function ranOK(){if(autoRun&&srun&&!$("#read").hidden){$("#read").classList.add("nobar");rmark(true)}autoRun=false}
+function endGo(){const n=setSongs(curSet.s)[curSet.p+1];if(n){autoGo=true;setStep(1)}else{closeRead();location.hash="set-"+curSet.s.id}}
 const rs=$("#rstage");
-rs.onclick=e=>{const r=e.target.closest(".rw");if(!r)return;const i=+r.dataset.i;if(i<0)return;sgoTo(i===si?si+1:i,true)};
+rs.onclick=e=>{if(e.target.closest("#rend button")){endGo();return}const r=e.target.closest(".rw");if(!r)return;const i=+r.dataset.i;if(i<0)return;sgoTo(i===si?si+1:i,true)};
 const pdist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 rs.addEventListener("touchstart",e=>{if(e.touches.length===2){pd=pdist(e.touches);pf=rfs}},{passive:true});
 rs.addEventListener("touchmove",e=>{if(e.touches.length===2&&pd){e.preventDefault();setRfs(pf*pdist(e.touches)/pd,true)}},{passive:false});
 rs.addEventListener("touchend",e=>{if(e.touches.length<2)pd=0});
 rs.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();setRfs(rfs*(e.deltaY<0?1.08:1/1.08))}},{passive:false});
-$("#sread").onclick=openRead;$("#cread").onclick=openRead;$("#rclose").onclick=closeRead;
+$("#sread").onclick=openRead;$("#cread").onclick=goRead;$("#rclose").onclick=closeRead;
 $("#rplus").onclick=()=>setRfs(rfs*1.15);$("#rminus").onclick=()=>setRfs(rfs/1.15);
 $("#rfit").onclick=()=>{const m=Math.max(1,...rrows.map(o=>o.s.length));setRfs((innerWidth-48)/(m*0.6))};
 $("#rprev").onclick=()=>sgoTo(si-1,true);$("#rnext").onclick=()=>sgoTo(si+1,true);
 $("#rgo").onclick=()=>$("#sgo").click();
 $("#rmode").onchange=()=>{$("#smode").value=$("#rmode").value;$("#smode").onchange()};
-new MutationObserver(()=>{$("#rgo").textContent=$("#sgo").textContent}).observe($("#sgo"),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>{$("#rgo").textContent=$("#sgo").textContent;const mic=srun&&(slisten==="dict"||slisten==="voice");$("#rtog").textContent=mic?"\u25cf \u2630":"\u2630";$("#rtog").setAttribute("aria-label",(mic?"Listening. ":"")+"Show or hide the menu")}).observe($("#sgo"),{childList:true,characterData:true,subtree:true});
 new MutationObserver(()=>{$("#rstat").textContent=$("#sstatus").textContent;$("#rmode").value=$("#smode").value}).observe($("#sstatus"),{childList:true,characterData:true,subtree:true});
 $("#rtog").onclick=()=>{$("#read").classList.toggle("nobar");rmark(true)};
 let rt=0;
@@ -1096,13 +1123,13 @@ async function openPerms(){
   }catch(e){await permFallback(p);return;sstatus("The Permissions panel didn’t open. Use the Permissions menu on this artifact in Claude, switch Dictation on, then reload the page.")}
 }
 $("#sperm").onclick=openPerms;$("#rperm").onclick=openPerms;
-$("#sing").onclick=openStand;
+$("#sing").onclick=()=>{openStand();if(!$("#stand").hidden)sstart()};
 $("#sclose").onclick=closeStand;
 $("#sgo").onclick=()=>srun?sstop("Stopped."):sstart();
 $("#sprev").onclick=()=>sgoTo(si-1,true);
 $("#sskip").onclick=()=>sgoTo(si+1,true);
 $("#sstage").onclick=e=>{const p=e.target.closest(".it");if(p){const i=+p.dataset.i;sgoTo(i===si?si+1:i,true)}};
-$("#smode").onchange=()=>{if(srun){sstop();sstart()}};
+$("#smode").onchange=()=>{try{localStorage.setItem("lib:mode",$("#smode").value)}catch(e){}if(srun){sstop();sstart()}};
 /* School assembly: one big line at a time with an action to copy */
 const ASM=[{t:"I Do Like to Be Beside the Seaside",a:"Glover-Kind, 1907 · chorus",k:0,lines:[
 {l:"Oh! I [C]do like to be be[C]side the sea[A7]side,",x:"wave"},
@@ -1493,8 +1520,9 @@ $("#ago").onclick=()=>{
   if(m==="tap"){astat("Use your pedal, the arrow keys or tap the words to move on.");return}
   if(m==="timed"){arun=true;$("#ago").textContent="Stop";astat("Moving on by itself. Next and Back still work.");atime();return}
   if(!dict){astat(dictDone?"Following the singing isn't available here. Use Pedal or tap, or Timed.":"Still loading. Try Start again in a few seconds.");return}
-  dfinal="";dpart="";abase=-1;arun=true;$("#ago").textContent="Stop";astat("Listening. It moves on when it hears the line.");
-  dict.start().catch(e=>{asmStop();astat("Listening is blocked ("+(e&&e.code||"declined")+"). Use Pedal or tap, or Timed.")});
+  dfinal="";dpart="";abase=-1;arun=true;$("#ago").textContent="Stop";astat("Getting the listener ready...");
+  if(dict.setLines)dict.setLines(A.lines.map(x=>plain(x.l)));
+  dict.start().then(ok=>{if(ok!==false&&arun)astat("Listening. It moves on when it hears the line.")}).catch(e=>{asmStop();astat(dictErr(e))});
 };
 $("#amode").onchange=()=>{if(arun){const m=$("#amode").value;arun=false;clearTimeout(atimer);if(dict)Promise.resolve(dict.stop()).catch(()=>{});$("#ago").textContent="Start";astat("Mode changed. Press Start.");void m}};
 $("#anext").onclick=anext;$("#aprev").onclick=aprev;$("#alyr").onclick=anext;
@@ -1559,7 +1587,7 @@ async function fillLens(){
   st.textContent=no?no+" song"+(no===1?" has":"s have")+" no length yet. Open the song and use + and − to set one.":"";
 }
 /* Set lists. Each song is kept by id and title, so a set still finds its songs after a delete and re-import */
-let SETS=[],curSet=null,draft=null,setOrder=false,setArm=0,stayRead=false;
+let SETS=[],curSet=null,draft=null,setOrder=false,setArm=0,autoGo=false;
 try{const x=JSON.parse(localStorage.getItem("lib:sets")||"[]");if(Array.isArray(x))SETS=x.filter(s=>s&&s.id&&Array.isArray(s.songs))}catch(e){}
 try{draft=JSON.parse(localStorage.getItem("lib:setdraft")||"null")}catch(e){}
 function setsSave(){try{localStorage.setItem("lib:sets",JSON.stringify(SETS));return true}catch(e){return false}}
@@ -1593,6 +1621,9 @@ function showSet(s){
   $("#setmsg").textContent=(X.length?count(X.length)+", "+minsLabel(X.map(x=>x.i))+". ":"No songs in this set yet. ")+(n0=>n0?count(n0)+" in it "+(n0===1?"has":"have")+" no length yet, so it will run longer. ":"")(setMins(X.map(x=>x.i)).no)+(gone?count(gone)+" from this set "+(gone===1?"is":"are")+" not in your library now.":"");
   $("#setstart").hidden=!X.length||setOrder;$("#setord").hidden=X.length<1;$("#setord").textContent=setOrder?"Done":"Change order";$("#setord").className=setOrder?"go":"";
   $("#setdel").textContent="Delete set";$("#setdel").removeAttribute("style");setArm=0;$("#setv").dataset.id=s.id;
+  /* load the listener while the set list is on screen, so the first song starts at once */
+  $("#setready").textContent="";
+  if($("#smode").value==="dict"&&X.length&&!setOrder&&dict&&dict.prepare)dict.prepare().then(()=>{$("#setready").textContent="Ready to listen. Tap a song to begin."}).catch(()=>{$("#setready").textContent="The listener isn't loaded yet. It needs a signal the first time."});
 }
 function showBuilder(){
   hideMains();$("#setb").hidden=false;$("#title").textContent=draft.id?"Edit set list":"New set list";$("#sname").value=draft.name;$("#sq").value="";$("#sbmsg").textContent="";renderPicks();fillLens();
@@ -1628,12 +1659,12 @@ $("#ssave").onclick=()=>{
 const shown=()=>SETS.find(s=>s.id===$("#setv").dataset.id);
 $("#setlist").onclick=e=>{
   const b=e.target.closest("button"),s=shown();if(!b||!s)return;
-  if(b.dataset.p){location.hash="set-"+s.id+"-"+b.dataset.p;return}
+  if(b.dataset.p){autoGo=true;location.hash="set-"+s.id+"-"+b.dataset.p;return}
   const X=setSongs(s),p=X.findIndex(x=>x.k===+b.dataset.k),a=b.dataset.act,q=a==="up"?p-1:p+1,y=scrollY;
   if(a==="rm")s.songs.splice(X[p].k,1);else if(X[q])[s.songs[X[p].k],s.songs[X[q].k]]=[s.songs[X[q].k],s.songs[X[p].k]];
   setsSave();showSet(s);window.scrollTo(0,y);
 };
-$("#setstart").onclick=()=>{location.hash="set-"+shown().id+"-1"};
+$("#setstart").onclick=()=>{autoGo=true;location.hash="set-"+shown().id+"-1"};
 $("#setord").onclick=()=>{setOrder=!setOrder;showSet(shown())};
 $("#setedit").onclick=()=>{const s=shown();draft={id:s.id,name:s.name,picks:[...new Set(setSongs(s).map(x=>SONGS[x.i][2]))]};draftSave();location.hash="setbuild"};
 $("#setdel").onclick=()=>{
@@ -1648,18 +1679,18 @@ function setNav(){
   $("#setprev").disabled=!pv;$("#setnext").disabled=!nx;$("#setnext").textContent=nx?"Next: "+SONGS[nx.i][0]:"End of set";
 }
 const setStep=d=>{location.hash="set-"+curSet.s.id+"-"+(curSet.p+1+d)};
-$("#setprev").onclick=()=>setStep(-1);$("#setnext").onclick=()=>setStep(1);
-$("#rsong").onclick=()=>{stayRead=true;setStep(1)};
+$("#setprev").onclick=()=>{autoGo=true;setStep(-1)};$("#setnext").onclick=()=>{autoGo=true;setStep(1)};
+$("#rsong").onclick=()=>{autoGo=true;setStep(1)};
 $("#back").onclick=()=>{location.hash=curSet?"set-"+curSet.s.id:!$("#setb").hidden&&draft&&draft.id?"set-"+draft.id:"menu"};
 const route0=route;
 route=function(){
-  $("#setv").hidden=true;$("#setb").hidden=true;curSet=null;const h=location.hash,again=stayRead;stayRead=false;
+  $("#setv").hidden=true;$("#setb").hidden=true;curSet=null;const h=location.hash,again=autoGo;autoGo=false;
   let m;
   if(h==="#setbuild"&&draft){asmHide();setNav();showBuilder();return}
   if(m=h.match(/^#set-([a-z0-9]+)(?:-(\d+))?$/)){
     const s=SETS.find(x=>x.id===m[1]);
     if(s){asmHide();const x=m[2]&&setSongs(s)[m[2]-1];
-      if(x){open(x.i);curSet={s,p:m[2]-1};setNav();if(again){if(data.chart)openRead();else closeRead()}}else{setNav();showSet(s)}return}
+      if(x){open(x.i);curSet={s,p:m[2]-1};setNav();if(again){if(data.chart)goRead();else closeRead()}}else{setNav();showSet(s)}return}
   }
   setNav();route0();
 };

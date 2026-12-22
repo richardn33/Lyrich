@@ -1,0 +1,2 @@
+model-en.tar.gz: vosk-model-small-en-us-0.15, copyright 2019 Alpha Cephei Inc. Apache License 2.0 (see LICENSE.txt).
+vosk.js: vosk-browser 0.0.8 by Ciaran O'Reilly. Apache License 2.0.
