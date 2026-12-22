@@ -234,7 +234,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 10:15, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 10:30, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
@@ -1759,7 +1759,7 @@ function castShow(){
   $("#livebtn").textContent=on?(up?"\u25cf Streaming live":"\u25cf Streaming: no signal"):"Stream to audience";
   $("#rlive").textContent=on?"Stop streaming":"Stream";$("#rlivedot").hidden=!on;$("#rlivedot").textContent=up?"LIVE":"NO SIGNAL";
   $("#castgo").textContent=on?"Stop streaming":"Start streaming";
-  $("#castst").textContent=!on?"Not streaming.":up?"Streaming. Open a song full screen and the words appear on everyone's phone.":"Trying to connect. Check this phone has a signal.";
+  $("#castst").textContent=!on?"Not streaming.":up?"Streaming, through "+up+" of "+cast.of+" relays. "+(up>1?"":"Only one is working, so there is no spare. ")+"Open a song full screen and the words appear on everyone's phone.":"Trying to connect. Check this phone has a signal.";
 }
 async function castStart(){
   if(cast)return;if(!ROOM){ROOM=await Live.newRoom();}ROOM.on=1;roomSave();castSong=castPos="";

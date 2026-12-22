@@ -2,7 +2,7 @@
    The link holds the key, so the relays can't read them. Each message is signed, so someone with the link can't send words of their own.
    All relays are used at once: if one fails, another carries on. One is on port 443, for strict Wi-Fi. */
 window.Live = (() => {
-  const RELAYS = window.LIVE_RELAYS || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://mqtt.eclipseprojects.io:443/mqtt"];
+  const RELAYS = window.LIVE_RELAYS || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://mqtt.eclipseprojects.io:443/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
   const te = new TextEncoder(), td = new TextDecoder(), sub = crypto.subtle;
   const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const un64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
@@ -63,7 +63,7 @@ window.Live = (() => {
       const sig = new Uint8Array(await sub.sign(SIG, prv, body)), box = new Uint8Array(await sub.encrypt({ name: "AES-GCM", iv }, aes, join(pub, sig, body)));
       last[kind] = join(iv, box); all.forEach(x => x.pub(r + "/" + kind, last[kind], true));
     }).catch(() => {});
-    return { send, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); x.close(); }); } };
+    return { send, of: RELAYS.length, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); x.close(); }); } };
   }
   async function watch(code, on, onState) {
     const raw = un64(code); if (raw.length !== 24) throw new Error("link");
