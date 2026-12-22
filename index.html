@@ -29,13 +29,18 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 h1{font:600 1.35rem var(--serif);margin:0;flex:1}
 button,select,input[type=search]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .8rem}
 button{cursor:pointer}
-button.go{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
-button.on{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+:root{--btn:#45177f;--btnink:#fff;--btnline:#45177f;--onbg:#fff;--onink:#45177f}
+:root[data-theme="paper"]{--btn:#fff;--btnink:#000;--btnline:#000;--onbg:#000;--onink:#fff}
+:root[data-theme="black"]{--btn:#000;--btnink:#fff;--btnline:#fff;--onbg:#fff;--onink:#000}
+button,li.ed button,input[type=file]::file-selector-button{background:var(--btn);color:var(--btnink);border:1px solid var(--btnline);border-radius:6px}
+button.go{font-weight:600}
+:root[data-theme="paper"] button.go,:root[data-theme="black"] button.go{background:var(--onbg);color:var(--onink)}
+button.on{background:var(--onbg);color:var(--onink);border-color:var(--btnline);box-shadow:inset 0 0 0 2px var(--btnline);font-weight:700}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,li button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 main{max-width:46rem;margin:0 auto;padding:1rem}
 #q{width:100%;box-sizing:border-box;margin-bottom:.6rem}
 ul{list-style:none;margin:0;padding:0}
-li button{display:flex;width:100%;gap:.9rem;align-items:baseline;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.75rem .2rem}
+li button{display:flex;width:100%;gap:.9rem;align-items:baseline;text-align:left;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.75rem .2rem}
 .n{width:1.7rem;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
 .t{font:600 1.1rem var(--serif);display:block}
 .a{font-size:.85rem;color:var(--dim)}
@@ -79,12 +84,13 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 .step button{padding:.3rem .75rem;font-size:1.1rem}
 #lval{min-width:3.8rem;text-align:center;color:var(--ink)}
 #elen,.imin{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .6rem;width:4rem;box-sizing:border-box}
+li.ed button{border-width:1px}
 .irow2 label.mins{flex:0 0 auto}
 #stime{font-size:1.15rem;white-space:nowrap}
 #etools #nl{flex:0 1 6.5rem}
 #sbmsg{flex:1 1 100%;font-size:.9rem}#sbmsg:empty{display:none}
 #slist .n{flex:none;width:1.9rem;height:1.9rem;line-height:1.9rem;border-radius:50%;text-align:center;align-self:center}
-#slist .picked .n{background:var(--accent);color:var(--bg);font-weight:600}
+#slist .picked .n{background:#45177f;color:#fff;box-shadow:0 0 0 1px var(--ink);font-weight:600}
 #setnext{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}
 .logo{display:block;flex:none;border-radius:22%}
@@ -112,7 +118,7 @@ button:disabled{opacity:.45;cursor:default}
 }
 #asmf{max-width:46rem;margin:0 auto;padding:1rem}
 #asmf h2{font:600 1.6rem var(--sans);margin:.2rem 0 .4rem}
-.asong{display:flex;width:100%;text-align:left;padding:1rem 1.1rem;border-radius:14px;background:#1e88c9;color:#fff;border:0;margin:.7rem 0;font-size:1.2rem;cursor:pointer}
+.asong{display:flex;width:100%;text-align:left;padding:1rem 1.1rem;border-radius:14px;background:#45177f;color:#fff;border:0;margin:.7rem 0;font-size:1.2rem;cursor:pointer}
 .asong small{display:block;opacity:.9;font-size:.85rem;margin-top:.2rem}
 #asmp{position:fixed;inset:0;z-index:30;background:#fff;color:#000;display:flex;flex-direction:column;color-scheme:light}
 #abar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.4rem .6rem;padding-top:calc(.4rem + env(safe-area-inset-top,0px));border-bottom:2px solid #000;background:#fff}
@@ -191,7 +197,7 @@ button:disabled{opacity:.45;cursor:default}
 .irow2 select{flex:1 1 12rem;max-width:100%}
 li.ed{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:.55rem .2rem}
 li.ed .w{flex:1 1 11rem}
-li.ed button{display:inline-block;width:auto;border:1px solid var(--line);border-radius:6px;padding:.3rem .6rem;background:var(--bg)}
+li.ed button{display:inline-block;width:auto;border:1px solid var(--line);border-radius:6px;padding:.3rem .6rem;background:var(--btn);color:var(--btnink);border-color:var(--btnline)}
 li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:600}
 #etools input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.5rem .8rem;flex:1 1 9rem;min-width:0}
 </style>
@@ -218,7 +224,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:00, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 09:15, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="setv" hidden>
