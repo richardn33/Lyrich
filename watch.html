@@ -26,7 +26,7 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
 #words .l{font-weight:600;color:var(--dim)}
 #words .l.near{color:var(--ink)}
 #words .l.now{color:var(--ink);background:var(--now);border-left-color:var(--edge);border-radius:0 8px 8px 0}
-#words .c{font-size:.66em;font-weight:700;color:var(--chord);white-space:pre-wrap}
+#words .c{font-size:.66em;font-weight:700;color:var(--chord);white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,"Roboto Mono",monospace}
 #words .w{display:inline-block;white-space:nowrap}
 #words .g{display:inline-block;vertical-align:bottom}
 #words .g b{display:block;font-size:.66em;line-height:1.15;font-weight:700;color:var(--chord);padding-right:.45em;min-height:1.15em}
@@ -79,7 +79,7 @@ function build() {
   for (let k = 0; k < R.length; k++) {
     const [t, x, i] = R[k], n = R[k + 1];
     if (t === "l" && x.trim()) row("l", x.trim(), i);
-    else if (t === "c") { if (!chords) continue; if (n && n[0] === "l" && n[2] === i && i >= 0) { sung(x, n[1], i); k++; } else row("c", x.trim(), -1); }
+    else if (t === "c") { if (!chords) continue; if (n && n[0] === "l" && n[2] === i && i >= 0) { sung(x, n[1], i); k++; } else row("c", x.trimEnd().replace(/^ +/, "").replace(/ {5,}/g, "    "), -1); }
     else if (t === "h" && chords) { gap(); row("h", x.trim(), -1); }
     else gap();
   }
