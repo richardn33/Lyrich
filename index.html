@@ -100,9 +100,6 @@ li.ed button{border-width:1px}
 #setnext{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button:disabled{opacity:.45;cursor:default}
 #cleanbox h2{font:600 1.3rem var(--serif);margin:.2rem 0}
-.cx{font:1rem/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:.6rem 0 1rem}
-.cn{color:var(--dim)}
-.cd{background:#f9d7d4;color:#5c0f0a;font-weight:600;border-left:4px solid #b3261e;padding:.15rem .5rem;margin:.2rem 0}
 #castqr{max-width:20rem;margin:.5rem auto 1rem;background:#fff;border-radius:12px;overflow:hidden}
 #castqr svg{display:block;width:100%;height:auto}
 #castqr:fullscreen{max-width:none;margin:0;border-radius:0;display:flex;align-items:center;justify-content:center}
@@ -265,7 +262,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 15:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 16:38</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -329,6 +326,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <button id="cread">Full screen</button>
       <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
       <button id="copy">Copy chart</button>
+      <button id="tidybtn">Clean up</button>
       <span id="msg" role="status"></span>
     </div>
     <pre id="chart"></pre>
@@ -356,7 +354,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <p class="empty">Paste your chart. Put chords on their own line above the lyric, or inline in square brackets such as [Am]. Section names like [Chorus] or Verse 1 stay as headings and are never listened for. Text pasted from Ultimate Guitar or similar sites is tidied automatically: markup such as [ch] and [tab] is removed and the chord spacing is kept. If a line is misread, start it with ^ to force a chord line or \ to force a lyric line. Start a line with ~ to mark it as a note that is shown but never sung.</p>
     <p class="row"><label>Song length <input id="elen" type="number" inputmode="numeric" min="1" max="99" placeholder="?"> minutes</label></p>
     <textarea id="txt" aria-label="Chart text"></textarea>
-    <p><button id="save" class="go">Save chart</button></p>
+    <p class="row"><button id="save" class="go">Save chart</button><button id="edtidy">Clean up</button></p>
   </div>
 </main>
 
@@ -422,6 +420,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <script src="pack.js"></script>
 <script src="lengths.js"></script>
 <script src="qr.js"></script>
+<script src="tidy.js"></script>
 <script src="live.js"></script>
 <script>
 const DEF=[
@@ -830,7 +829,7 @@ function doImport(){
   const miss=SONGS.map((x,i)=>load(i).chart?null:x[0]).filter(Boolean);
   const msg=(n<want?"Only "+n+" of "+want+" could be saved in this browser. ":"")+"Imported "+n+" chart"+(n===1?"":"s")+(added?", including "+added+" new in your list":"")+(ns?". Added "+ns+" set list"+(ns===1?"":"s"):"")+(keys?". Last key brought over for "+keys+" song"+(keys===1?"":"s")+" you already had":"")+". "+(miss.length?miss.length+" songs still have no chart: "+miss.join(", ")+".":"Every song now has a chart.");
   if(n<want){say(msg);return}
-  isrc=[];irows=[];isets=[];$("#itxt").value="";$("#ifiles").textContent="";$("#ires").innerHTML='<p id="istat" role="status"></p>';say(msg);oddNote($("#istat"),[...new Set(Object.values(at))]);
+  isrc=[];irows=[];isets=[];$("#itxt").value="";$("#ifiles").textContent="";$("#ires").innerHTML='<p id="istat" role="status"></p>';const got=[...new Set(Object.values(at))];if(got.length===1)keep(got[0],importLeft);say(msg);oddNote($("#istat"),got);
 }
 /* Needs a second tap within 5 seconds, and can be undone until the app is closed */
 let allT=0;
@@ -888,7 +887,6 @@ $("#packbtn").onclick=()=>{
   persist();renderMenu();
   $("#pmsg").textContent=n?"Added "+n+" songs with charts to the end of your list"+(skip?" ("+skip+" you already had were left alone)":"")+". Search 'carol' or 'winter' to find them.":"You already have every song in the pack.";
 };
-$("#ipre").onclick=findSongs;
 $("#ifile").onchange=async e=>{await readFiles([...e.target.files]);e.target.value=""};
 function cleanPaste(t,part){
   t=t.replace(/\r\n?/g,"\n").replace(/\u00a0/g," ").replace(/\[\/?(?:ch|tab)\]/gi,"")
@@ -1927,83 +1925,49 @@ $("#castnew").onclick=async()=>{
   const was=!!cast;await castStop();ROOM=await Live.newRoom();roomSave();roomArm=0;$("#castnew").textContent="Make new links";castQR();$("#castmsg").textContent="New links made.";if(was)castStart();
 };
 castShow();if(ROOM&&ROOM.on)castStart().catch(()=>{});
-/* Clean up the lyrics: finds lines that came along when a song was copied from a website. Nothing goes until Delete is tapped */
-const JUNK=[
-[/https?:|www\.|\b[\w-]+\.(com|net|org|co\.uk|fm|tv|io)\b|@\w+\.\w/i,"Web address"],
-[/you might also like|^see .{2,40} live(get tickets.*)?$|get tickets|tickets as low|\d*embed$|\d+ contributors?|^translations?$|read more|show more|click here|tap here|sign (up|in)\b.*(free|newsletter|account|now)|subscribe (to|now|for)|newsletter|cookie|advert(isement|isment)?\b|^ad$|sponsored|follow us|share (this|on)\b|^(share|tweet|print|download|save|like|comments?|report|edit|facebook|twitter|pinterest|whatsapp|instagram|tiktok|youtube|spotify)$|^\d[\d,.]*[km]? ?(views|comments|likes|shares|votes|plays)\b|add to (favou?rites|playlist)|watch the video|music video$|privacy policy|terms of (use|service)|related (songs|articles|stories|videos)|more (lyrics|songs|chords|news|stories) (from|by|like)|top (songs|lyrics|stories)|trending|breaking news|latest news|exclusive:/i,"Website text"],
-[/^(song)?writers?( ?\(s\))?\s*:|^(written|composed|produced|arranged|tabbed|transcribed|submitted|chords|tabs?|lyrics|words|music|words and music|added|corrected|uploaded|posted)( and \w+)? by\b|lyrics? (licensed|provided|powered|©)|copyright|©|℗|all rights reserved|publishing|universal music|sony\/?atv|warner chappell|submit corrections|thanks to .* for (adding|correct|these)/i,"Credits"],
-[/^(album|artist|title|song|genre|released?|release date|year|label|key|tempo|bpm|tuning|difficulty|strumming( pattern)?|time signature|capo|rating|duration|length|version|from the album)\s*[:=]|author'?s own work|for private study|ultimate.?guitar|azlyrics|genius|chordify|e-chords|report bad tab|last (update|edit)|autoscroll|font size|simplif(y|ied) (chords|version)|chord (diagrams?|shapes?)/i,"Notes about the song"],
-[/<\/?[a-z][^>]*>|&(nbsp|amp|quot|#\d+);|\{[^}]*\}|function\s*\(|\bvar \w+ ?=/i,"Web page code"],
-[/^\s*[eBGDAE]?\s*\|?[-\dhpbrx\/~|]{8,}\s*$|\b[x\d]{6}\b/,"Guitar tab"],
-[/\b\d+ (seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago\b.*$|\b(mon|tues|wednes|thurs|fri|satur|sun)day,? \d{1,2}|\b\d{1,2}(st|nd|rd|th)? (january|february|march|april|may|june|july|august|september|october|november|december),? (19|20)\d\d|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2},? (19|20)\d\d|\b\d{1,2}[\/.]\d{1,2}[\/.](19|20)?\d\d\b/i,"Date"]];
-const NEWS=/\b(announce[sd]?|reveal(s|ed)|reports?|reported|according to|spokes\w+|interview(ed)?|celebrit\w+|singer-songwriter|chart-topping|grammys?|billboard|debut(ed|s)?|album|tour dates?|world tour|fans|streaming|netflix|premier league|prime minister|president|police|officials?|percent|million|billion|photos?|gallery|review(ed|s)?|starring|episode|season \d|coronavirus|celebrates?|slams|confirms?|the singer|the band's|the star)\b/gi;
-let KEPT={},cleanUndo=[];
+/* Clean up the lyrics: tidy.js finds what came along when a song was copied from a website, and shows the whole song
+   zoomed out so sections can be tapped and deleted. Nothing goes until Delete is tapped */
+let KEPT={},cleanUndo=[],importLeft=[];
 try{KEPT=JSON.parse(localStorage.getItem("lib:kept")||"{}")||{}}catch(e){}
-const bareLine=l=>l.replace(/\[[A-G][^\]\s]{0,9}\]/g,"").trim();
-const keptKey=(i,l)=>SONGS[i][2]+"|"+nrm(l);
-const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
-function oddLines(i){
-  const chart=load(i).chart;if(!chart)return[];
-  const raw=chart.split("\n"),T=nrm(SONGS[i][0]),A=nrm(SONGS[i][1].replace(/^from\s+/i,""));
-  const L=raw.map((l,k)=>{const t=bareLine(l),mark=/^\s*[\^~\\]/.test(l);return{k,t,skip:!t||mark||(isChordLine(l)&&!/\|.*-{3}|-{3}.*\|/.test(l))||/^\s*\[[^\]]*\]\s*$/.test(l)||(SECT.test(l)&&l.length<40)}});
-  const sung=L.filter(x=>!x.skip),chorded=k=>{if(/\[[A-G][^\]\s]{0,9}\]/.test(raw[k]))return true;for(k--;k>=0;k--)if(raw[k].trim())return isChordLine(raw[k]);return false},len=median(sung.map(x=>x.t.length)),wc=t=>t.split(/\s+/).length;
-  const caps=t=>{const w=t.split(/\s+/).filter(x=>/[a-z]/i.test(x)&&x.length>3);return w.length?w.filter(x=>/^["'(]?[A-Z]/.test(x)).length/w.length:0},songCaps=median(sung.map(x=>caps(x.t)));
-  const upper=t=>/[A-Z]{3}/.test(t)&&t===t.toUpperCase(),manyUp=sung.filter(x=>upper(x.t)).length>sung.length*.25;
-  const seen={};sung.forEach(x=>{const n=nrm(x.t);seen[n]=(seen[n]||0)+1});
-  const out=[];
-  L.forEach(x=>{
-    if(x.skip)return;const t=x.t,n=nrm(t),w=wc(t);let why="";
-    if(KEPT[keptKey(i,t)])return;
-    for(const [re,y] of JUNK)if(re.test(t)){why=y;break}
-    const news=(t.match(NEWS)||[]).length,first=sung.indexOf(x)<4,again=seen[n]>1;
-    if(!why&&first&&T&&(n===T+" lyrics"||n===T+" chords"||(A&&(n===A||n===T+" "+A||n===A+" "+T||n===T+" by "+A))))why="Title or artist";
-    if(!why&&/\blyrics$|^lyrics\b/i.test(t)&&w<9)why="Heading from the website";
-    if(!why&&!again&&!chorded(x.k)){
-      const long=t.length>Math.max(75,len*2.2),sentence=/[a-z]{2}\. +[A-Z]/.test(t)||(/[a-z]\.$/.test(t)&&w>=12&&sung.filter(y=>/[a-z]\.$/.test(y.t)).length<=sung.length*.15);
-      if(news>=2||(news&&(long||w>=9||caps(t)>.7&&songCaps<.5)))why="Reads like news";
-      else if(long&&(sentence||w>=22||t.length>Math.max(110,len*3)))why="Much longer than the other lines";
-      else if(w>=6&&caps(t)>=.85&&songCaps<=.4)why="Looks like a headline";
-      else if(upper(t)&&w>=3&&!manyUp&&!/^\W/.test(t))why="All in capitals, unlike the rest";
-      else if((t.match(/\d/g)||[]).length>=5&&!/\d[ -]\d/.test(t))why="Mostly numbers";
-      else if(!/[a-z]{2}/i.test(t)&&t.length>1&&!/^[\d\s.x()]+$/i.test(t))why="No words in it";
-    }
-    if(why)out.push({k:x.k,why});
-  });
-  /* lines next to each other are shown together */
-  const g=[];out.forEach(o=>{const p=g[g.length-1];if(p){const gap=raw.slice(p.b+1,o.k);if(gap.every(l=>!l.trim())){p.b=o.k;if(!p.why.includes(o.why))p.why.push(o.why);return}}g.push({i,a:o.k,b:o.k,why:[o.why]})});
-  return g;
-}
-const allOdd=()=>SONGS.flatMap((s,i)=>oddLines(i));
-let cleanAll=[],cleanAt=0;
-function showClean(){hideMains();$("#cleanv").hidden=false;$("#title").textContent="Clean up the lyrics";cleanUndo=[];cleanAll=allOdd();cleanAt=0;drawClean()}
-function drawClean(){
-  const c=cleanAll[cleanAt],B=$("#cleanbox");B.textContent="";$("#cleanundo").hidden=!cleanUndo.length;
-  const some=SONGS.filter((s,i)=>load(i).chart).length;
-  if(!c){
-    $("#cleanmsg").textContent=!some?"There are no songs with lyrics yet.":cleanAll.length?"All done. "+(cleanUndo.length?count2(cleanUndo.length,"piece")+" deleted.":"Nothing deleted."):"Checked "+count(some)+". Nothing looks out of place.";return}
-  $("#cleanmsg").textContent=(cleanAt+1)+" of "+cleanAll.length;
-  const L=load(c.i).chart.split("\n"),words=k=>L[k]!==undefined&&L[k].trim()&&!isChordLine(L[k]);
-  B.append(el("h2",SONGS[c.i][0]),el("p","Why: "+c.why.join(", ").toLowerCase(),"empty"));
-  const near=(from,step)=>{const r=[];for(let k=from;k>=0&&k<L.length&&r.length<2;k+=step)if(L[k].trim())r.push(k);return step<0?r.reverse():r};
-  const box=el("div",undefined,"cx");near(c.a-1,-1).forEach(k=>box.append(el("div",L[k],"cn")));
-  for(let k=c.a;k<=c.b;k++)if(L[k].trim())box.append(el("div",L[k],"cd"));
-  near(c.b+1,1).forEach(k=>box.append(el("div",L[k],"cn")));B.append(box);
-  const row=el("div",undefined,"row"),b=(t,f,cls)=>{const x=el("button",t,cls);x.onclick=f;row.append(x);return x};
-  const del=b(c.a===c.b?"Delete this from the lyrics":"Delete these lines from the lyrics",()=>{
-    const d=load(c.i),X=d.chart.split("\n");cleanUndo.push({id:SONGS[c.i][2],chart:d.chart,all:cleanAll.map(x=>({...x})),at:cleanAt});
-    const n=c.b-c.a+1;X.splice(c.a,n);d.chart=X.join("\n");store(c.i,d);
-    cleanAll.forEach((x,k)=>{if(k>cleanAt&&x.i===c.i&&x.a>c.b){x.a-=n;x.b-=n}});cleanAt++;drawClean()},"go");
-  b("Keep",()=>{for(let k=c.a;k<=c.b;k++)if(L[k].trim())KEPT[keptKey(c.i,bareLine(L[k]))]=1;try{localStorage.setItem("lib:kept",JSON.stringify(KEPT))}catch(e){}cleanAt++;drawClean()});
-  B.append(row);const more=el("div",undefined,"row");more.append("Is there more of it?");
-  const up=el("button","Add line above"),dn=el("button","Add line below");
-  up.onclick=()=>{let k=c.a-1;while(k>0&&!L[k].trim())k--;if(k>=0)c.a=k;drawClean()};dn.onclick=()=>{let k=c.b+1;while(k<L.length-1&&!L[k].trim())k++;if(k<L.length)c.b=k;drawClean()};
-  up.disabled=c.a<=0;dn.disabled=c.b>=L.length-1;more.append(up,dn);B.append(more);
-}
+const keptKey=(i,l)=>SONGS[i][2]+"|"+nrm(l),keep=(i,L)=>{if(!L.length)return;L.forEach(l=>{KEPT[keptKey(i,l)]=1});try{localStorage.setItem("lib:kept",JSON.stringify(KEPT))}catch(e){}};
+const tidyOf=i=>({title:SONGS[i][0],artist:SONGS[i][1],kept:l=>!!KEPT[keptKey(i,l)]});
+const oddIn=i=>{const c=load(i).chart;return c?Tidy.marked(c,tidyOf(i)):0};
 const count2=(n,w)=>n+" "+w+(n===1?"":"s");
+/* one song; after(r) runs when it closes, with nothing if it was cancelled */
+function tidySong(i,name,done,after){
+  const id=SONGS[i][2],was=load(i).chart||"";
+  Tidy.open({...tidyOf(i),text:was,name:name||SONGS[i][0],done,onCancel:()=>after&&after(null),onDone:r=>{
+    const k=SONGS.findIndex(s=>s[2]===id);if(k<0)return;
+    if(r.changed&&r.text.trim()){const d=load(k);cleanUndo.push({id,chart:was});d.chart=cleanPaste(r.text);store(k,d);if(cur===k&&!$("#song").hidden){data=load(k);renderChart()}}
+    keep(k,r.left);if(after)after(r)}});
+}
+function showClean(){hideMains();$("#cleanv").hidden=false;$("#title").textContent="Clean up the lyrics";cleanUndo=[];drawClean()}
+function drawClean(){
+  const B=$("#cleanbox"),odd=SONGS.map((s,i)=>[i,oddIn(i)]).filter(x=>x[1]),some=SONGS.filter((s,i)=>load(i).chart).length;B.textContent="";$("#cleanundo").hidden=!cleanUndo.length;
+  $("#cleanmsg").textContent=!some?"There are no songs with lyrics yet.":odd.length?count2(odd.length,"song")+" "+(odd.length===1?"has":"have")+" parts that don't look like lyrics. You'll see each song zoomed out, with those parts in red.":"Checked "+count(some)+". Nothing looks out of place. To clean up a song yourself, open it and tap Clean up.";
+  if(!odd.length)return;
+  const run=n=>{const L=odd.map(x=>SONGS[x[0]][2]);const step=k=>{if(k>=L.length){drawClean();return}const i=SONGS.findIndex(s=>s[2]===L[k]);if(i<0){step(k+1);return}
+    tidySong(i,(L.length>1?(k+1)+" of "+L.length+": ":"")+SONGS[i][0],k<L.length-1?"Done, next song":"Done",r=>r?setTimeout(()=>step(k+1),60):drawClean())};step(n)};
+  const go=el("button",odd.length===1?"Clean it up":"Go through all "+odd.length,"go");go.onclick=()=>run(0);const p=el("p");p.append(go);B.append(p);
+  const u=el("ul");odd.forEach(([i,n],k)=>{const li=el("li"),b=el("button"),t=el("span");t.append(el("span",SONGS[i][0],"t"),el("span",count2(n,"part")+" to check","a"));b.append(t);b.onclick=()=>tidySong(i,"","Done",drawClean);li.append(b);u.append(li)});B.append(u);
+}
 $("#cleanbtn").onclick=()=>{location.hash="clean"};
-$("#cleanundo").onclick=()=>{const u=cleanUndo.pop();if(!u)return;const i=SONGS.findIndex(s=>s[2]===u.id);if(i>=0){const d=load(i);d.chart=u.chart;store(i,d)}cleanAll=u.all;cleanAt=u.at;drawClean()};
+$("#cleanundo").onclick=()=>{const u=cleanUndo.pop();if(!u)return;const i=SONGS.findIndex(s=>s[2]===u.id);if(i>=0){const d=load(i);d.chart=u.chart;store(i,d)}drawClean()};
+$("#tidybtn").onclick=()=>{if(data.chart)tidySong(cur,"","Done",r=>{if(r&&r.changed)$("#msg").textContent="Cleaned up."})};
+$("#edtidy").onclick=()=>{const t=cleanPaste($("#txt").value);if(t.trim())Tidy.open({...tidyOf(cur),text:t,name:SONGS[cur][0],onDone:r=>{$("#txt").value=r.text;keep(cur,r.left)}})};
 /* after an import or a paste, says so if something looks out of place */
-function oddNote(where,ix){const n=ix.reduce((a,i)=>a+oddLines(i).length,0);if(!n)return;const b=el("button","Clean up the lyrics");b.onclick=()=>{location.hash="clean"};where.append(" "+(n===1?"Something in there doesn't":n+" things in there don't")+" look like lyrics. ",b)}
+function oddNote(where,ix){const L=ix.filter(oddIn);if(!L.length)return;const b=el("button","Clean up the lyrics");b.onclick=()=>{if(L.length===1)tidySong(L[0],"","Done",r=>{if(r)b.remove()});else location.hash="clean"};where.append(" "+(L.length===1?"Something in there doesn't look like lyrics. ":L.length+" songs have parts that don't look like lyrics. "),b)}
+/* One song copied from a website: clean it before it is split into songs, so a menu can't become its title */
+let importSeen="";
+$("#ipre").onclick=()=>{
+  const v=$("#itxt").value,t=cleanPaste(v,true);importLeft=[];
+  if(t.trim()&&v!==importSeen&&!/^\s*\{\s*(title|t)\s*:/im.test(t)){
+    const bl=splitBlocks(t),dud=b=>{const S=Tidy.scan(b.join("\n")).S;return S.length&&S.every(x=>x.j)};
+    if((bl.length===1||bl.some(dud))&&Tidy.marked(t)){
+      Tidy.open({text:t,name:"Before importing",askTitle:true,title:Tidy.guessTitle(t),done:"Done, find the song",onDone:r=>{importLeft=r.left;$("#itxt").value=importSeen=(r.title?"{title: "+r.title.replace(/[{}]/g,"")+"}\n":"")+r.text.replace(/^\s*([-=_#*~]\s*){3,}$/gm,"");findSongs()}});return}
+  }
+  findSongs();
+};
 /* Android keeps an app open for days, so it looks for a new version whenever it comes back to the screen.
    It reloads by itself only from the song list or a set list; anywhere else it waits */
 const VER=$("#ver").textContent;let verT=0;
