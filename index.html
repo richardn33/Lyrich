@@ -262,7 +262,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 16:50</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 16:56</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -306,7 +306,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <p class="empty">Paste one big text file with all your charts, or load files from your phone. Separate songs with a line of three or more dashes (---), or start each song with its title on its own line. ChordPro files ({title: ...}) work too. Titles are matched to the songs in your library, and any that are not there are added as new songs. You can change any match before importing. To restore a backup, paste it here and press Find songs.</p>
   <textarea id="itxt" aria-label="Charts to import" placeholder="Song title&#10;Am  F  C  G&#10;First lyric line&#10;---&#10;Next song title"></textarea>
   <div class="row"><label>Or load files <input id="ifile" type="file" accept=".txt,.cho,.crd,.chordpro,.pro,.md,text/plain" multiple></label><span id="ifiles"></span></div>
-  <p><button id="ipre" class="go">Find songs</button></p>
+  <p class="row"><button id="ipre" class="go">Find songs</button><button id="iedit">Clean up and edit lines</button></p>
   <div id="ires"></div>
   <hr style="border:0;border-top:1px solid var(--line);margin:1.5rem 0">
   <p class="empty"><strong>Back up your charts and set lists.</strong> They are kept in this app's browser storage, which your phone can clear. Save a backup now and then, and restore it by pasting it above.</p>
@@ -326,7 +326,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <button id="cread">Full screen</button>
       <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
       <button id="copy">Copy chart</button>
-      <button id="tidybtn">Clean up</button>
+      <button id="tidybtn">Clean up and edit lines</button>
       <span id="msg" role="status"></span>
     </div>
     <pre id="chart"></pre>
@@ -354,7 +354,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <p class="empty">Paste your chart. Put chords on their own line above the lyric, or inline in square brackets such as [Am]. Section names like [Chorus] or Verse 1 stay as headings and are never listened for. Text pasted from Ultimate Guitar or similar sites is tidied automatically: markup such as [ch] and [tab] is removed and the chord spacing is kept. If a line is misread, start it with ^ to force a chord line or \ to force a lyric line. Start a line with ~ to mark it as a note that is shown but never sung.</p>
     <p class="row"><label>Song length <input id="elen" type="number" inputmode="numeric" min="1" max="99" placeholder="?"> minutes</label></p>
     <textarea id="txt" aria-label="Chart text"></textarea>
-    <p class="row"><button id="save" class="go">Save chart</button><button id="edtidy">Clean up</button></p>
+    <p class="row"><button id="save" class="go">Save chart</button><button id="edtidy">Clean up and edit lines</button></p>
   </div>
 </main>
 
@@ -1936,7 +1936,7 @@ const count2=(n,w)=>n+" "+w+(n===1?"":"s");
 /* one song; after(r) runs when it closes, with nothing if it was cancelled */
 function tidySong(i,name,done,after){
   const id=SONGS[i][2],was=load(i).chart||"";
-  Tidy.open({...tidyOf(i),text:was,name:name||SONGS[i][0],done,onCancel:()=>after&&after(null),onDone:r=>{
+  Tidy.open({...tidyOf(i),lines:true,text:was,name:name||SONGS[i][0],done,onCancel:()=>after&&after(null),onDone:r=>{
     const k=SONGS.findIndex(s=>s[2]===id);if(k<0)return;
     if(r.changed&&r.text.trim()){const d=load(k);cleanUndo.push({id,chart:was});d.chart=cleanPaste(r.text);store(k,d);if(cur===k&&!$("#song").hidden){data=load(k);renderChart()}}
     keep(k,r.left);if(after)after(r)}});
@@ -1944,7 +1944,7 @@ function tidySong(i,name,done,after){
 function showClean(){hideMains();$("#cleanv").hidden=false;$("#title").textContent="Clean up the lyrics";cleanUndo=[];drawClean()}
 function drawClean(){
   const B=$("#cleanbox"),odd=SONGS.map((s,i)=>[i,oddIn(i)]).filter(x=>x[1]),some=SONGS.filter((s,i)=>load(i).chart).length;B.textContent="";$("#cleanundo").hidden=!cleanUndo.length;
-  $("#cleanmsg").textContent=!some?"There are no songs with lyrics yet.":odd.length?count2(odd.length,"song")+" "+(odd.length===1?"has":"have")+" parts that don't look like lyrics. You'll see each song zoomed out, with those parts in red.":"Checked "+count(some)+". Nothing looks out of place. To clean up a song yourself, open it and tap Clean up.";
+  $("#cleanmsg").textContent=!some?"There are no songs with lyrics yet.":odd.length?count2(odd.length,"song")+" "+(odd.length===1?"has":"have")+" parts that don't look like lyrics. You'll see each song zoomed out, with those parts in red.":"Checked "+count(some)+". Nothing looks out of place. To clean up a song yourself, open it and tap Clean up and edit lines.";
   if(!odd.length)return;
   const run=n=>{const L=odd.map(x=>SONGS[x[0]][2]);const step=k=>{if(k>=L.length){drawClean();return}const i=SONGS.findIndex(s=>s[2]===L[k]);if(i<0){step(k+1);return}
     tidySong(i,(L.length>1?(k+1)+" of "+L.length+": ":"")+SONGS[i][0],k<L.length-1?"Done, next song":"Done",r=>r?setTimeout(()=>step(k+1),60):drawClean())};step(n)};
@@ -1954,17 +1954,23 @@ function drawClean(){
 $("#cleanbtn").onclick=()=>{location.hash="clean"};
 $("#cleanundo").onclick=()=>{const u=cleanUndo.pop();if(!u)return;const i=SONGS.findIndex(s=>s[2]===u.id);if(i>=0){const d=load(i);d.chart=u.chart;store(i,d)}drawClean()};
 $("#tidybtn").onclick=()=>{if(data.chart)tidySong(cur,"","Done",r=>{if(r&&r.changed)$("#msg").textContent="Cleaned up."})};
-$("#edtidy").onclick=()=>{const t=cleanPaste($("#txt").value);if(t.trim())Tidy.open({...tidyOf(cur),text:t,name:SONGS[cur][0],onDone:r=>{$("#txt").value=r.text;keep(cur,r.left)}})};
+$("#edtidy").onclick=()=>{const t=cleanPaste($("#txt").value);if(t.trim())Tidy.open({...tidyOf(cur),lines:true,text:t,name:SONGS[cur][0],onDone:r=>{$("#txt").value=r.text;keep(cur,r.left)}})};
 /* after an import or a paste, says so if something looks out of place */
 function oddNote(where,ix){const L=ix.filter(oddIn);if(!L.length)return;const b=el("button","Clean up the lyrics");b.onclick=()=>{if(L.length===1)tidySong(L[0],"","Done",r=>{if(r)b.remove()});else location.hash="clean"};where.append(" "+(L.length===1?"Something in there doesn't look like lyrics. ":L.length+" songs have parts that don't look like lyrics. "),b)}
 /* One song copied from a website: clean it before it is split into songs, so a menu can't become its title */
 let importSeen="";
+const importTidy=t=>Tidy.open({lines:true,text:t.replace(/^\s*\{\s*(title|t)\s*:.*\}\s*\n?/i,""),name:"Before importing",askTitle:true,title:(t.match(/^\s*\{\s*(?:title|t)\s*:\s*(.*?)\s*\}/i)||[])[1]||Tidy.guessTitle(t),done:"Done, find the song",onDone:r=>{importLeft=r.left;$("#itxt").value=importSeen=(r.title?"{title: "+r.title.replace(/[{}]/g,"")+"}\n":"")+r.text.replace(/^\s*([-=_#*~]\s*){3,}$/gm,"");findSongs()}});
+$("#iedit").onclick=()=>{
+  const t=cleanPaste($("#itxt").value),say=x=>{$("#ires").textContent=x};
+  if(!t.trim()){say("Paste a song in the box above first.");return}
+  if((t.match(/^\s*\{\s*(title|t)\s*:/gim)||[]).length>1){say("That's more than one song. Import them first, then open a song and tap Clean up and edit lines.");return}
+  importTidy(t)};
 $("#ipre").onclick=()=>{
   const v=$("#itxt").value,t=cleanPaste(v,true);importLeft=[];
   if(t.trim()&&v!==importSeen&&!/^\s*\{\s*(title|t)\s*:/im.test(t)){
     const bl=splitBlocks(t),dud=b=>{const S=Tidy.scan(b.join("\n")).S;return S.length&&S.every(x=>x.j)};
     if((bl.length===1||bl.some(dud))&&Tidy.marked(t)){
-      Tidy.open({text:t,name:"Before importing",askTitle:true,title:Tidy.guessTitle(t),done:"Done, find the song",onDone:r=>{importLeft=r.left;$("#itxt").value=importSeen=(r.title?"{title: "+r.title.replace(/[{}]/g,"")+"}\n":"")+r.text.replace(/^\s*([-=_#*~]\s*){3,}$/gm,"");findSongs()}});return}
+      importTidy(t);return}
   }
   findSongs();
 };
