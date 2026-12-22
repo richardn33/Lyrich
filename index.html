@@ -259,8 +259,8 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 14:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
-  <p class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 14:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
@@ -1627,6 +1627,8 @@ $("#achords").onclick=()=>{const off=!$("#asmp").classList.toggle("nochords")?fa
 $("#aswap").onclick=()=>{acts[AI]=AK[(AK.indexOf(acts[AI])+1)%AK.length];try{localStorage.setItem("asm:acts:"+A.t,JSON.stringify(acts))}catch(e){}arender();astat("This line's action is now: "+ACTS[acts[AI]].n+". It's saved on this device.")};
 $("#afull").onclick=()=>{try{const r=$("#asmp").requestFullscreen&&$("#asmp").requestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(e){}};
 $("#asmbtn").onclick=()=>{location.hash="assembly"};
+/* School Assembly has its own app now. This button goes as soon as that app is on the web; its songs are shared */
+fetch("/Assembly/version.txt",{cache:"no-store"}).then(r=>{if(r.ok)$("#asmrow").hidden=true}).catch(()=>{});
 document.addEventListener("keydown",e=>{
   if($("#asmp").hidden)return;const t=e.target.tagName;if(t==="SELECT")return;
   if(["ArrowRight","ArrowDown","PageDown"," ","Enter"].includes(e.key)){if(t==="BUTTON"&&(e.key===" "||e.key==="Enter"))return;e.preventDefault();anext()}
