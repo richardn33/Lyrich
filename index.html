@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#5B2A9D">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;600&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;600&family=Arimo:wght@400;600;700&family=Playpen+Sans:wght@400;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:light dark;
@@ -60,6 +60,12 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 .it.next{opacity:.55}
 .it.now{opacity:1;border-left-color:var(--accent);background:linear-gradient(var(--accent),var(--accent)) 0 100%/calc(var(--p,0)*100%) 3px no-repeat}
 .it .c{color:var(--chord);font-weight:600}
+/* Chosen lyric font. Letters differ in width, so each chord is tied to its own words instead of lined up with spaces */
+[data-font] :is(#chart,.it,.rw){font-family:var(--lyr)}
+[data-font] :is(#chart .c,.it .c,.rw.c){font-family:var(--mono)}
+.sg{display:inline-block}
+.sg b{display:block;font:600 .92em/1.3 var(--mono);color:var(--chord);padding-right:.5em}
+.rw .sg b{color:inherit;font-weight:700}
 #smeter{width:5rem;height:.5rem;background:var(--line);border-radius:4px;overflow:hidden}
 #smeter i{display:block;height:100%;width:0;background:var(--accent)}
 #read{position:fixed;inset:0;z-index:20;background:#fff;color:#000;display:flex;flex-direction:column;color-scheme:light}
@@ -259,7 +265,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 14:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 15:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -321,6 +327,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <span class="step" role="group" aria-label="Song length"><button id="lless" aria-label="One minute shorter">−</button><span id="lval" role="status"></span><button id="lmore" aria-label="One minute longer">+</button></span>
       <button id="sing" class="go">Sing along</button>
       <button id="cread">Full screen</button>
+      <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
       <button id="copy">Copy chart</button>
       <span id="msg" role="status"></span>
     </div>
@@ -398,6 +405,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <button id="rminus" aria-label="Smaller text">A−</button>
     <button id="rplus" aria-label="Larger text">A+</button>
     <button id="rfit">Fit width</button>
+    <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
     <button id="rprev">Back</button>
     <button id="rnext">Skip</button>
     <button id="rsong" hidden>Next song</button>
@@ -527,10 +535,42 @@ function fillKeys(){
   $("#orig").innerHTML=L.map((k,i)=>`<option value="${i}">${k}</option>`).join("");$("#orig").value=data.orig||0;
   $("#keys").innerHTML=L.map((k,i)=>`<button data-k="${i}" class="${i===target?"on":""}">${k}</button>`).join("");
 }
+/* Lyric font: Standard keeps the even spacing charts are typed in */
+const FONTS={kids:'"Playpen Sans","Comic Sans MS",cursive',smart:'"Newsreader",Georgia,serif',arial:'"Arimo",Arial,Helvetica,sans-serif'};
+let lfont="";try{lfont=localStorage.getItem("font")||""}catch(e){}
+if(!Object.hasOwn(FONTS,lfont))lfont="";
+function applyFont(){
+  const r=document.documentElement;
+  if(lfont){r.dataset.font=lfont;r.style.setProperty("--lyr",FONTS[lfont])}else delete r.dataset.font;
+  document.querySelectorAll(".fsel").forEach(x=>{x.value=lfont});
+}
+/* One chord line and its lyric line as HTML, each chord sitting on the words it belongs to */
+function pairHTML(c,l){
+  const at=[...c.matchAll(/\S+/g)],end=Math.max(l.length,c.length),L=l.padEnd(end);
+  if(!at.length)return esc(l);
+  return esc(L.slice(0,at[0].index))+at.map((m,i)=>'<span class="sg"><b>'+esc(m[0])+"</b>"+(esc(L.slice(m.index,at[i+1]?at[i+1].index:end))||"\u00a0")+"</span>").join("");
+}
+function chartHTML(R){
+  const out=[];
+  for(let k=0;k<R.length;k++){
+    const r=R[k],n=R[k+1];
+    if(r.t==="c"&&n&&n.t==="l"&&n.s.trim()){out.push(pairHTML(r.s,n.s));k++}
+    else out.push(r.t==="l"?esc(r.s):'<span class="'+r.t+'">'+esc(r.s)+"</span>");
+  }
+  return out.join("\n");
+}
+applyFont();
+document.querySelectorAll(".fsel").forEach(x=>{x.onchange=()=>{
+  lfont=x.value;try{localStorage.setItem("font",lfont)}catch(e){}applyFont();
+  if(cur>=0&&data.chart){renderChart();if(!$("#stand").hidden)drawStand();if(!$("#read").hidden)buildRead()}
+}});
+/* Fetch all three now, so they still work with no signal */
+if(document.fonts)addEventListener("load",()=>["Playpen Sans","Newsreader","Arimo"].forEach(f=>document.fonts.load('16px "'+f+'"').catch(()=>{})));
 function renderChart(){
   const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target,flat=FLATKEYS.includes(rel);
   if(!data.chart){$("#chart").className="empty";$("#chart").style.whiteSpace="normal";$("#chart").textContent="No chart yet. Choose Edit chart and paste yours, with chords above the lyrics.";return}
   $("#chart").className="";$("#chart").style.whiteSpace="";
+  if(lfont){$("#chart").innerHTML=chartHTML(build(data.chart,s,flat));return}
   $("#chart").innerHTML=build(data.chart,s,flat).map(r=>r.t==="c"?`<span class="c">${esc(r.s)}</span>`:r.t==="h"?`<span class="h">${esc(r.s)}</span>`:esc(r.s)).join("\n");
 }
 function open(i){
@@ -890,13 +930,17 @@ function openStand(){
   if(!data.chart){$("#msg").textContent="Add a chart first.";return}
   sl=standItems();if(!sl.length){$("#msg").textContent="No lyric lines found in this chart.";return}
   si=0;swords=0;sbase=0;$("#view").hidden=true;$("#stand").hidden=false;$("#tools").hidden=true;
+  drawStand();
+  sstatus("Singing in "+(data.minor?MIN:MAJ)[target]+". Use your pedal or tap a line to advance, or press Start to have it listen.");
+}
+function drawStand(){
   const st=$("#sstage");st.innerHTML="";
   sl.forEach((x,i)=>{
     const p=document.createElement("pre");p.className="it";p.dataset.i=i;
+    if(lfont){p.innerHTML=pairHTML(x.c,x.l);st.appendChild(p);return}
     if(x.c.trim()){const a=document.createElement("span");a.className="c";a.textContent=x.c+"\n";p.appendChild(a)}
     p.appendChild(document.createTextNode(x.l));st.appendChild(p);
   });
-  sstatus("Singing in "+(data.minor?MIN:MAJ)[target]+". Use your pedal or tap a line to advance, or press Start to have it listen.");
   smark();
 }
 function closeStand(){sstop();$("#stand").hidden=true;$("#view").hidden=false;$("#tools").hidden=false}
@@ -1109,7 +1153,7 @@ function buildRead(){
   for(let k=0;k<rrows.length;k++){
     const o=rrows[k],nx=rrows[k+1];
     if(o.t==="c"&&nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i){
-      wrapPair(o.s,nx.s,cols).forEach(p=>{if(p[0].trim())mk(p[0],"rw c",o.i);mk(p[1],"rw",o.i)});k++;
+      wrapPair(o.s,nx.s,cols).forEach(p=>{if(lfont&&p[0].trim()){mk("","rw",o.i);st.lastChild.innerHTML=pairHTML(p[0],p[1].trimEnd());return}if(p[0].trim())mk(p[0],"rw c",o.i);mk(p[1],"rw",o.i)});k++;
     }else{
       const cls=o.t==="c"?"rw c":o.t==="h"?"rw h":"rw",ps=wrapPair("",o.s,cols);
       if(!ps.length)mk("",cls,o.i);else ps.forEach(p=>mk(p[1],cls,o.i));
