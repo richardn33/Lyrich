@@ -107,15 +107,20 @@ const CSS=`
 #tidy button.sm{background:none;color:inherit;border:1px solid currentColor;border-radius:99px;font:600 .78rem var(--sans);padding:.25rem .7rem;min-height:32px;flex:none}
 #tidy .to{display:flex;align-items:center;gap:.5rem;padding:.1rem .3rem .1rem .6rem;border-top:1px solid var(--line);font-size:.95rem;line-height:1.3}
 #tidy .to span{flex:1;min-width:0;overflow-wrap:anywhere}
-#tidy .to button{flex:none;width:44px;height:44px;padding:0;background:none;border:0;color:#b3261e;font-size:1.5rem;line-height:1}
+#tidy .to>button{flex:none;width:44px;height:44px;padding:0;background:none;border:0;color:#b3261e;font-size:1.5rem;line-height:1}
+#tidy .wo{all:unset;cursor:pointer;padding:.45rem .1em;-webkit-tap-highlight-color:transparent}
+#tidy .wo.on{background:#b3261e2b;box-shadow:inset 0 -3px 0 #b3261e}
+#tidy .wo:focus-visible{outline:2px solid #e8590c}
+#tidy .tk{display:flex;align-items:center;gap:.6rem;padding:.2rem .6rem .5rem;font-size:.8rem;color:var(--dim)}
+#tidy .tk button.sm{background:#b3261e;border-color:#b3261e;color:#fff;min-height:36px}
 #tidy .tf{display:flex;gap:.5rem;flex-wrap:wrap;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 #tidy .tf button{min-height:46px;font-weight:600}
 #tidy .tf .del{flex:1 1 100%;background:#b3261e;border-color:#b3261e;color:#fff}
 #tidy .tf .del:disabled{background:none;color:var(--dim);border-color:var(--line)}
 #tidy .tf .done{flex:1}
 #tidy .none{text-align:center;color:var(--dim);padding:2rem 0}
-@media (prefers-color-scheme:dark){:root:not([data-theme]) #tidy.dk .sel .tw,:root:not([data-theme]) #tidy.dk .to button{color:#ff9d94}}
-[data-theme=dark] #tidy .sel .tw,[data-theme=dark] #tidy .to button,[data-theme=black] #tidy .sel .tw,[data-theme=black] #tidy .to button{color:#ff9d94}`;
+@media (prefers-color-scheme:dark){:root:not([data-theme]) #tidy.dk .sel .tw,:root:not([data-theme]) #tidy.dk .to>button{color:#ff9d94}}
+[data-theme=dark] #tidy .sel .tw,[data-theme=dark] #tidy .to>button,[data-theme=black] #tidy .sel .tw,[data-theme=black] #tidy .to>button{color:#ff9d94}`;
 let box=null,cur=null;
 const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const many=(n,w)=>n+" "+w+(n===1?"":"s");
@@ -124,14 +129,14 @@ function open(o){
   if(!box){const s=E("style");s.textContent=CSS;document.head.append(s);box=E("div");box.id="tidy";box.className="dk";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Clean up the words");document.body.append(box)}
   const L=o.text.split("\n");
   const S=scan(o.text,o).S.map(s=>({L:L.slice(s.a,s.b+1),j:s.j,sel:s.j,why:s.why,open:false,gap:s.a>0&&!L[s.a-1].trim()}));
-  cur={o,S,undo:[],z:.68,title:o.title};box.hidden=false;document.body.style.overflow="hidden";
+  cur={o,S,w:null,undo:[],z:.68,title:o.title};box.hidden=false;document.body.style.overflow="hidden";
   box.innerHTML="";const h=E("div","th");h.append(E("h2","",o.name||"Clean up the words"),cur.p=E("p","tp"));cur.p.setAttribute("role","status");
   if(o.askTitle){const l=E("label","tt","Title"),i=E("input");i.value=o.title||"";i.placeholder="Song title";i.oninput=()=>{cur.title=i.value};l.append(i);h.append(l)}
   cur.b=E("div","tb");cur.c=E("div","tc");cur.b.append(cur.c);cur.f=E("div","tf");
   const F=cur.f,B=(t,c,f)=>{const x=E("button",c,t);x.type="button";x.onclick=f;F.append(x);return x};
   cur.del=B("","del",()=>{const n=cur.S.filter(s=>s.sel);if(!n.length)return;snap();cur.S=drop(s=>s.sel);draw()});
   B("Cancel","",()=>finish(null));
-  cur.un=B("Undo","",()=>{const u=cur.undo.pop();if(u){cur.S=u;draw()}});
+  cur.un=B("Undo","",()=>{const u=cur.undo.pop();if(u){cur.S=u;cur.w=null;draw()}});
   const z=B("A+","",()=>{cur.z=cur.z>.9?.52:cur.z+.16;box.style.setProperty("--tz",cur.z+"rem")});z.setAttribute("aria-label","Change text size");
   cur.done=B("","done go",()=>finish(result()));
   box.append(h,cur.b,F);box.style.setProperty("--tz",cur.z+"rem");
@@ -141,6 +146,16 @@ function open(o){
 const snap=()=>{cur.undo.push(cur.S.map(s=>({...s,L:[...s.L]})))};
 /* what comes after a deleted part starts after a gap */
 const drop=f=>{const out=[];let g=false;cur.S.forEach(s=>{if(f(s)){g=true;return}out.push(g?{...s,gap:true}:s);g=false});return out};
+/* takes part of a line out. Chords written above it move along with the words that are left */
+function cutWords(s,k,a,b){
+  const l=s.L[k];while(b<l.length&&l[b]===" ")b++;
+  const up=k&&chordLine(s.L[k-1])&&!chordLine(l)?s.L[k-1]:null;
+  if(chordLine(l)){s.L[k]=(l.slice(0,a)+" ".repeat(b-a)+l.slice(b)).trimEnd();return}
+  s.L[k]=(l.slice(0,a)+l.slice(b)).trimEnd();if(up===null)return;
+  if(!s.L[k].trim()){return}
+  const mid=up.slice(a,b).trim(),after=up.slice(b),kept=mid?mid+" ":"";
+  s.L[k-1]=(up.slice(0,a).padEnd(a)+kept+(kept?after.replace(new RegExp("^ {0,"+kept.length+"}"),""):after)).trimEnd();
+}
 const live=s=>s.L.filter(l=>l.trim()).length;
 function result(){
   const left=[];cur.S.forEach(s=>{if(s.j)s.L.forEach(l=>{if(l.trim())left.push(bare(l))})});
@@ -155,12 +170,15 @@ function draw(){
       s.L.forEach(l=>{if(l.trim())g.append(E("span","tl"+(chordLine(l)?" ch":""),l))});
       g.onclick=()=>{s.sel=!s.sel;draw()};d.append(g);
     }else s.L.forEach((l,k)=>{
-      if(!l.trim())return;const r=E("div","to"),x=E("button","","\u00d7");x.type="button";x.setAttribute("aria-label","Delete line: "+l.trim());
-      x.onclick=()=>{snap();s.L.splice(k,1);if(!live(s))cur.S=drop(q=>q===s);draw()};r.append(E("span","",l.trim()),x);d.append(r)});
+      if(!l.trim())return;const r=E("div","to"),x=E("button","","\u00d7");x.type="button";x.setAttribute("aria-label","Delete the whole line: "+l.trim());
+      x.onclick=()=>{snap();cur.w=null;s.L.splice(k,1);if(!live(s))cur.S=drop(q=>q===s);draw()};const line=E("span"),W=[...l.matchAll(/\S+/g)],on=cur.w&&cur.w.s===s&&cur.w.k===k?cur.w:null,lo=on&&Math.min(on.a,on.b),hi=on&&Math.max(on.a,on.b);
+      W.forEach((m,i)=>{const w=E("button","wo"+(on&&i>=lo&&i<=hi?" on":""),m[0]);w.type="button";w.onclick=()=>{cur.w=on&&on.a===on.b?(i===on.a?null:{s,k,a:on.a,b:i}):{s,k,a:i,b:i};draw()};line.append(w," ")});
+      r.append(line,x);d.append(r);
+      if(on){const c=E("div","tk"),g=E("button","sm",lo===hi?"Delete this word":"Delete these "+(hi-lo+1)+" words");g.type="button";g.onclick=()=>{snap();cutWords(s,k,W[lo].index,W[hi].index+W[hi][0].length);cur.w=null;if(!live(s))cur.S=drop(q=>q===s);draw()};c.append(g,E("span","",lo===hi?"or tap the last word to delete":""));d.append(c)}});
     const w=E("div","tw");w.append(E("span","",s.sel?(s.why.length&&s.j?s.why.slice(0,2).join(", "):"Marked to delete"):""));
-    const e=E("button","sm",s.open?"Close":"Line by line");e.type="button";e.onclick=()=>{s.open=!s.open;if(s.open)s.sel=false;draw()};w.append(e);d.append(w);cur.c.append(d)});
+    const e=E("button","sm",s.open?"Close":"Line by line");e.type="button";e.onclick=()=>{s.open=!s.open;cur.w=null;if(s.open)s.sel=false;draw()};w.append(e);d.append(w);cur.c.append(d)});
   if(!cur.S.length)cur.c.append(E("p","none","Everything has been deleted. Tap Undo to bring it back."));
-  cur.p.textContent=sel.length?"The red parts will be deleted. Tap a section to add it or take it out.":(cur.undo.length?"That's gone. ":"")+"Tap any section that isn't part of the song, then Delete.";
+  cur.p.textContent=!sel.length&&cur.S.some(s=>s.open)?"Tap a cross to delete a whole line, or tap words to delete just those.":sel.length?"The red parts will be deleted. Tap a section to add it or take it out.":(cur.undo.length?"That's gone. ":"")+"Tap any section that isn't part of the song, then Delete.";
   cur.del.disabled=!sel.length;cur.del.textContent=sel.length?"Delete "+(sel.length===1?"this section":"these "+sel.length+" sections")+" ("+many(n,"line")+")":"Nothing marked to delete";
   cur.un.hidden=!cur.undo.length;cur.done.textContent=sel.length?"Keep it all":(cur.o.done||"Done");cur.b.scrollTop=top;
 }
