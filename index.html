@@ -70,6 +70,13 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 :root[data-theme="paper"]{--bg:#fff;--ink:#000;--dim:#333;--accent:#000;--panel:#fff;--line:#000;--chord:#000;color-scheme:light}
 #rtog{position:fixed;top:calc(.3rem + env(safe-area-inset-top,0px));right:.4rem;z-index:25;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.2rem .55rem;font:inherit;opacity:.9}
 #rbar{padding-right:3.4rem}
+:root[data-theme="black"]{--bg:#000;--ink:#fff;--dim:#c4c4c4;--accent:#fff;--panel:#000;--line:#8a8a8a;--chord:#fff;color-scheme:dark}
+#read.dark{color-scheme:dark}
+#read.dark,#read.dark #rbar,#read.dark #rstage,#read.dark #rbar button,#read.dark #rbar select,#read.dark #rtog{background:#000;color:#fff;border-color:#fff}
+#read.dark #rbar #rgo{background:#fff;color:#000}
+#read.dark #rstat{color:#ccc}
+#read.dark .rw{color:#fff}
+#read.dark .rw.now{background:#303030;border-left-color:#fff}
 #read.nobar #rbar{display:none}
 @media (max-height:500px){
   header{padding:.3rem .6rem;gap:.4rem}
@@ -185,10 +192,10 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="asmbtn" class="go">School assembly</button><button id="packbtn">Add Christmas pack (31 songs)</button><span id="pmsg" role="status"></span></div>
   <div id="etools" hidden>
     <div class="row"><input id="nt" placeholder="Song title" aria-label="Song title"><input id="na" placeholder="Artist (optional)" aria-label="Artist"><button id="nadd" class="go">Add song</button><button id="ncancel" hidden>Cancel</button></div>
-    <div class="row"><button id="nundo" hidden>Undo delete</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
+    <div class="row"><button id="nundo" hidden>Undo delete</button><button id="dedupe">Remove duplicates</button><button id="delall">Delete all songs</button><button id="sorttitle">Sort A–Z by title</button><button id="sortart">Sort A–Z by artist</button><button id="sortundo" hidden>Undo sort</button><span id="nmsg" role="status"></span></div>
   </div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 07:30, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 08:00, web version. If you can read this line, you are on the latest version.</p>
 </main>
 
 <main id="imp" hidden>
@@ -281,6 +288,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <button id="rtog" aria-label="Show or hide the menu">☰</button>
   <div id="rbar">
     <button id="rclose">Close</button>
+    <button id="rdark">White on black</button>
     <button id="rminus" aria-label="Smaller text">A−</button>
     <button id="rplus" aria-label="Larger text">A+</button>
     <button id="rfit">Fit width</button>
@@ -460,7 +468,9 @@ $("#nadd").onclick=()=>{
 };
 $("#ncancel").onclick=()=>{resetForm();setMsg("")};
 $("#nundo").onclick=()=>{
-  if(!lastDel)return;const{song,pos,data:d}=lastDel;
+  if(!lastDel)return;
+  if(lastDel.many){const m=lastDel.many;m.forEach(g=>{SONGS.splice(Math.min(g.pos,SONGS.length),0,g.song);try{if(g.data&&g.data.chart)localStorage.setItem("lib:"+g.song[2],JSON.stringify(g.data))}catch(e){}});lastDel=null;$("#nundo").hidden=true;setMsg("Put "+m.length+" back.");resetForm();persist();renderMenu();return}
+  const{song,pos,data:d}=lastDel;
   SONGS.splice(Math.min(pos,SONGS.length),0,song);
   try{if(d&&d.chart)localStorage.setItem("lib:"+song[2],JSON.stringify(d))}catch(err){}
   lastDel=null;$("#nundo").hidden=true;setMsg("Restored "+song[0]+".");resetForm();persist();renderMenu();
@@ -515,10 +525,11 @@ function splitBlocks(text){
   push();return blocks;
 }
 function parseBlock(lines,fallback){
-  let title="",artist="",orig=null,minor=false,body=[],m;
+  let title="",artist="",orig=null,last=null,minor=false,body=[],m;
   lines.forEach(l=>{
     if(m=l.match(/^\s*\{\s*(?:title|t)\s*:\s*(.*?)\s*\}\s*$/i)){title=cleanTitle(m[1]);return}
     if(m=l.match(/^\s*\{\s*(?:artist|subtitle|st)\s*:\s*(.*?)\s*\}\s*$/i)){artist=m[1];return}
+    if(m=l.match(/^\s*\{\s*last_key\s*:\s*([A-G][#b]?)/)){last=idx(m[1]);return}
     if(m=l.match(/^\s*\{\s*key\s*:\s*([A-G][#b]?)(m|min)?[^}]*\}\s*$/i)){orig=idx(m[1][0].toUpperCase()+m[1].slice(1));minor=!!m[2];return}
     if(m=l.match(/^\s*\{\s*(?:comment|c|comment_italic|ci|comment_box|cb)\s*:\s*(.*?)\s*\}\s*$/i)){body.push("["+m[1]+"]");return}
     if(/^\s*\{\s*(?:start_of_chorus|soc)\b/i.test(l)){body.push("[Chorus]");return}
@@ -541,7 +552,7 @@ function parseBlock(lines,fallback){
   const mi=title?matchSong(title):-1;
   if(mi>=0&&body.length&&nrm(body[0])&&nrm(body[0])===nrm(SONGS[mi][1].replace(/^from\s+/i,""))){body.shift();while(body.length&&!body[0].trim())body.shift()}
   while(body.length&&!body[body.length-1].trim())body.pop();
-  return{title,artist,chart:cleanPaste(body.join("\n")),orig,minor};
+  return{title,artist,chart:cleanPaste(body.join("\n")),orig,minor,last};
 }
 let isrc=[],irows=[];
 function showImport(){
@@ -552,57 +563,144 @@ async function readFiles(files){
   for(const f of files){try{isrc.push({name:f.name.replace(/\.[^.]+$/,""),text:await f.text()})}catch(e){}}
   $("#ifiles").textContent=isrc.length?isrc.length+" file"+(isrc.length>1?"s":"")+" loaded: "+isrc.map(x=>x.name).join(", "):"";
 }
+/* Import: an exact copy is never added twice, a different version is asked about, and the last key played comes along */
+const sig=c=>cleanPaste(c||"").split("\n").map(l=>l.trimEnd()).filter(Boolean).join("\n");
+const bare=t=>nrm(t.replace(/\(.*?\)/g,""));
+const keyName=(k,minor)=>(minor?MIN:MAJ)[k];
+const sameAs=(p,d)=>!!d.chart&&sig(d.chart)===p.sig&&(d.orig||0)===p.orig&&!!d.minor===p.minor;
+function freeTitle(t){
+  const has=x=>SONGS.some(s=>nrm(s[0])===nrm(x)),b=t.replace(/\s*\(version \d+\)$/i,"");
+  if(!has(t))return t;let v=2;while(has(b+" (version "+v+")"))v++;return b+" (version "+v+")";
+}
 function findSongs(){
-  const found=[];
+  const found=[];let twice=0;
   const add=(text,fb)=>{
     const bl=splitBlocks(cleanPaste(text,true));
-    bl.forEach(b=>{const p=parseBlock(b,bl.length===1?fb:"");if(p.chart.trim())found.push(p)});
+    bl.forEach(b=>{
+      const p=parseBlock(b,bl.length===1?fb:"");if(!p.chart.trim())return;
+      if(p.orig===null){const g=guess(p.chart);p.orig=g.orig;p.minor=g.minor}
+      p.sig=sig(p.chart);
+      const q=found.find(x=>nrm(x.title)===nrm(p.title)&&x.sig===p.sig&&x.orig===p.orig&&x.minor===p.minor);
+      if(q){twice++;if(p.last!==null)q.last=p.last;return}
+      found.push(p);
+    });
   };
   isrc.forEach(x=>add(x.text,x.name));
   if($("#itxt").value.trim())add($("#itxt").value,"");
-  const used=new Set();
-  found.forEach(p=>{let i=p.title?matchSong(p.title):-1;if(i>=0&&used.has(i))i=-1;if(i>=0)used.add(i);p.idx=i});
-  irows=found;const box=$("#ires");box.textContent="";
-  if(!found.length){box.textContent="No charts found. Paste your text above or load files, then press Find songs.";return}
-  const sum=document.createElement("p");sum.className="empty";
-  const ok=found.filter(p=>p.idx>=0).length,nw=found.filter(p=>p.idx<0&&p.title).length,nt=found.filter(p=>p.idx<0&&!p.title).length;
-  sum.textContent="Found "+found.length+" chart"+(found.length===1?"":"s")+": "+ok+" matched to existing songs"+(nw?", "+nw+" will be added as new songs":"")+(nt?", "+nt+" need a song chosen":"")+". Untick any you don't want."; 
-  box.appendChild(sum);
+  const box=$("#ires");box.textContent="";
+  if(!found.length){box.textContent="No charts found. Paste your text above or load files, then press Find songs.";irows=[];return}
+  const taken={};let same=0,keys=0;
   found.forEach((p,k)=>{
+    p.kind="new";p.idx=-1;if(!p.title)return;
+    const near=SONGS.map((s,i)=>i).filter(i=>bare(SONGS[i][0])===bare(p.title)),twins=near.filter(i=>sameAs(p,load(i)));
+    if(twins.length){
+      p.kind="same";p.twins=twins.map(i=>SONGS[i][2]);same++;
+      if(p.last!==null&&twins.some(i=>{const d=load(i);return (d.last!==undefined?d.last:d.orig||0)!==p.last}))keys++;else p.last=null;
+      return;
+    }
+    const ex=SONGS.findIndex(s=>nrm(s[0])===nrm(p.title)),i=ex>=0?ex:matchSong(p.title);
+    const prev=found.findIndex((x,j)=>j<k&&x.kind!=="same"&&nrm(x.title)===nrm(p.title));
+    if(i>=0&&load(i).chart&&(taken[i]===undefined||prev>=0)){p.kind="ask";p.idx=i;taken[i]=k;return}
+    if(prev>=0){p.kind="ask";p.prev=prev;return}
+    if(i>=0&&taken[i]===undefined){p.idx=i;taken[i]=k}
+  });
+  irows=found;
+  const line=t=>{const e=document.createElement("p");e.className="empty";e.textContent=t;box.appendChild(e);return e};
+  const songs=n=>n+" song"+(n===1?"":"s"),asks=found.filter(p=>p.kind==="ask").length;
+  line("Found "+songs(found.length)+"."+(twice?" "+twice+" exact cop"+(twice===1?"y was":"ies were")+" in there twice, so only one of each is used.":"")+(same?" "+songs(same)+" exactly the same as yours, so "+(same===1?"it":"they")+" won't be added again.":"")+(keys?" "+songs(keys)+" will take the last key from this backup.":""));
+  const status=()=>{const st=document.createElement("p");st.id="istat";st.setAttribute("role","status");box.appendChild(st);return st};
+  if(same===found.length&&!keys){status().textContent="Nothing to import: you already have all of these.";return}
+  if(asks>1){
+    const r=document.createElement("div");r.className="row";r.append(asks+" songs are different from another version. Import both versions of all of them?");
+    [["Yes, both of all","both"],["No, keep the ones I have","keep"]].forEach(([t,v])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>box.querySelectorAll("select.ask").forEach(s=>{s.value=v});r.append(b)});
+    box.appendChild(r);
+  }
+  found.forEach((p,k)=>{
+    if(p.kind==="same")return;
     const row=document.createElement("div");row.className="irow2";
-    const cb=document.createElement("input");cb.type="checkbox";cb.checked=p.idx>=0||!!p.title;cb.id="ic"+k;
-    const lab=document.createElement("label");lab.htmlFor=cb.id;
-    lab.textContent=(p.title||"(no title found)")+" - "+p.chart.split("\n").length+" lines";
-    const sel=document.createElement("select");sel.id="is"+k;sel.setAttribute("aria-label","Song for "+(p.title||"chart "+(k+1)));
+    const lab=document.createElement("label"),sel=document.createElement("select");sel.id="is"+k;
+    const len=" - "+p.chart.split("\n").length+" lines"+(p.last!==null?", last key "+keyName(p.last,p.minor):"");
+    if(p.kind==="ask"){
+      const lib=p.prev===undefined;let why="";
+      if(lib){const d=load(p.idx);why=sig(d.chart)===p.sig?" (same words and chords, different original key)":""}
+      lab.htmlFor=sel.id;lab.textContent=p.title+len+". This is different from "+(lib?"the one you have":"the other one in this import")+why+". Import both versions?";
+      sel.className="ask";
+      [["Choose an answer",""],["Yes, import both","both"],[lib?"No, keep the one I have":"No, just the first one","keep"],[lib?"No, replace mine with this one":"No, just this one","swap"]].forEach(([t,v])=>sel.appendChild(new Option(t,v)));
+      row.append(lab,sel);box.appendChild(row);return;
+    }
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!p.title;cb.id="ic"+k;
+    lab.htmlFor=cb.id;lab.textContent=(p.title||"(no title found)")+len;
+    sel.setAttribute("aria-label","Song for "+(p.title||"chart "+(k+1)));
     sel.appendChild(new Option("Choose a song",""));sel.appendChild(new Option("Add as new song","new"));
     SONGS.forEach((x,i)=>sel.appendChild(new Option((i+1)+". "+x[0]+(load(i).chart?" (replaces saved chart)":""),String(i))));
     sel.value=p.idx>=0?String(p.idx):(p.title?"new":"");
     sel.onchange=()=>{cb.checked=sel.value!==""};
     row.append(cb,lab,sel);box.appendChild(row);
   });
-  const go=document.createElement("button");go.className="go";go.textContent="Import selected";go.onclick=doImport;
-  const gp=document.createElement("p");gp.appendChild(go);box.appendChild(gp);
-  const st=document.createElement("p");st.id="istat";st.setAttribute("role","status");box.appendChild(st);
+  const go=document.createElement("button");go.className="go";go.textContent=same===found.length?"Bring over the keys":"Import selected";go.onclick=doImport;
+  const gp=document.createElement("p");gp.appendChild(go);box.appendChild(gp);status();
 }
 function doImport(){
-  const chosen={},fresh=[];let n=0,dup=false;
+  const say=t=>{$("#istat").textContent=t},val=k=>$("#is"+k).value;
+  const open=irows.filter((p,k)=>p.kind==="ask"&&!val(k));
+  if(open.length){say("Choose an answer for "+open.map(p=>p.title).join(", ")+" first.");return}
+  const used=new Set();let dup=false;
   irows.forEach((p,k)=>{
-    if(!$("#ic"+k).checked)return;const v=$("#is"+k).value;if(v==="")return;
-    if(v==="new"){fresh.push(k);return}
-    if(chosen[v]!==undefined)dup=true;chosen[v]=k;
+    if(p.kind==="same")return;
+    const v=p.kind==="ask"?(val(k)==="swap"&&p.prev===undefined?String(p.idx):""):($("#ic"+k).checked&&val(k)!=="new"?val(k):"");
+    if(v==="")return;if(used.has(v))dup=true;used.add(v);
   });
-  if(dup){$("#istat").textContent="Two charts are set for the same song. Change one of them, then import again.";return}
-  const save=(pos,p)=>{const g=guess(p.chart),has=p.orig!==null;store(pos,{chart:p.chart,orig:has?p.orig:g.orig,minor:has?p.minor:g.minor,last:load(pos).last});if(load(pos).chart)n++};
-  Object.keys(chosen).forEach(v=>save(+v,irows[chosen[v]]));
-  fresh.forEach(k=>{const p=irows[k],id=nid();SONGS.push([p.title,p.artist||"",id]);try{localStorage.setItem("lib:next",String(id+1))}catch(e){}save(SONGS.length-1,p)});
-  if(fresh.length)persist();
-  const total=Object.keys(chosen).length+fresh.length;
+  if(dup){say("Two charts are set for the same song. Change one of them, then import again.");return}
+  let n=0,want=0,added=0,keys=0;
+  const at={};
+  const save=(pos,p)=>{const old=load(pos).last;want++;store(pos,{chart:p.chart,orig:p.orig,minor:p.minor,last:p.last!==null?p.last:old});if(load(pos).chart===p.chart)n++};
+  const fresh=p=>{const id=nid();SONGS.push([freeTitle(p.title||"Untitled"),p.artist||"",id]);try{localStorage.setItem("lib:next",String(id+1))}catch(e){}added++;save(SONGS.length-1,p);return SONGS.length-1};
+  irows.forEach((p,k)=>{
+    if(p.kind==="same"){if(p.last!==null){p.twins.forEach(id=>{const i=SONGS.findIndex(s=>s[2]===id);if(i>=0){const d=load(i);d.last=p.last;store(i,d)}});keys++}return}
+    if(p.kind==="ask"){
+      const v=val(k),t=p.prev===undefined?p.idx:at[p.prev];
+      if(v==="both"||(p.prev!==undefined&&t===undefined&&v==="swap"))at[k]=fresh(p);
+      else if(v==="swap"){save(t,p);at[k]=t}
+      return;
+    }
+    if(!$("#ic"+k).checked)return;const v=val(k);if(v==="")return;
+    if(v==="new")at[k]=fresh(p);else{save(+v,p);at[k]=+v}
+  });
+  if(added)persist();
   const miss=SONGS.map((x,i)=>load(i).chart?null:x[0]).filter(Boolean);
-  $("#istat").textContent=(n<total?"Only "+n+" of "+total+" could be saved in this browser. ":"")+"Imported "+n+" chart"+(n===1?"":"s")+(fresh.length?", including "+fresh.length+" new song"+(fresh.length===1?"":"s"):"")+". "+(miss.length?miss.length+" songs still have no chart: "+miss.join(", ")+".":"Every song now has a chart.");
+  const msg=(n<want?"Only "+n+" of "+want+" could be saved in this browser. ":"")+"Imported "+n+" chart"+(n===1?"":"s")+(added?", including "+added+" new in your list":"")+(keys?". Last key brought over for "+keys+" song"+(keys===1?"":"s")+" you already had":"")+". "+(miss.length?miss.length+" songs still have no chart: "+miss.join(", ")+".":"Every song now has a chart.");
+  if(n<want){say(msg);return}
+  isrc=[];irows=[];$("#itxt").value="";$("#ifiles").textContent="";$("#ires").innerHTML='<p id="istat" role="status"></p>';say(msg);
 }
+/* Needs a second tap within 5 seconds, and can be undone until the app is closed */
+let allT=0;
+function allReset(){clearTimeout(allT);allT=0;const b=$("#delall");b.textContent="Delete all songs";b.removeAttribute("style")}
+$("#delall").onclick=()=>{
+  if(!SONGS.length){setMsg("There are no songs to delete.");return}
+  if(!allT){const b=$("#delall");b.textContent="Tap again to delete all "+SONGS.length;b.style.cssText="background:#b3261e;color:#fff;border-color:#b3261e";setMsg("This deletes every song and chart in this app. Save a backup first if you're not sure.");allT=setTimeout(()=>{allReset();setMsg("")},5000);return}
+  allReset();
+  const gone=SONGS.map((song,pos)=>({song,pos,data:load(pos)}));
+  gone.forEach(g=>{try{localStorage.removeItem("lib:"+g.song[2])}catch(e){}});
+  SONGS=[];lastDel={many:gone};armed=-1;$("#nundo").hidden=false;resetForm();persist();renderMenu();
+  setMsg("Deleted all "+gone.length+" songs. Undo delete puts them back, until you close the app.");
+};
+/* Removes only exact copies: same title, same chart, same original key */
+$("#dedupe").onclick=()=>{
+  const keep=[],gone=[];
+  SONGS.forEach((s,pos)=>{
+    const d=load(pos),q=keep.find(x=>nrm(x.s[0])===nrm(s[0])&&(d.chart?!!x.d.chart&&sig(x.d.chart)===sig(d.chart)&&(x.d.orig||0)===(d.orig||0)&&!!x.d.minor===!!d.minor:!x.d.chart&&nrm(x.s[1])===nrm(s[1])));
+    if(!q){keep.push({s,d,pos});return}
+    gone.push({song:s,pos,data:d});
+    if(q.d.last===undefined&&d.last!==undefined){q.d.last=d.last;store(q.pos,q.d)}
+  });
+  if(!gone.length){setMsg("No exact duplicates found.");return}
+  gone.forEach(g=>{try{localStorage.removeItem("lib:"+g.song[2])}catch(e){}});
+  SONGS=keep.map(x=>x.s);lastDel={many:gone};armed=-1;$("#nundo").hidden=false;resetForm();persist();renderMenu();
+  setMsg("Removed "+gone.length+" exact duplicate"+(gone.length===1?"":"s")+". Undo delete puts "+(gone.length===1?"it":"them")+" back.");
+};
 function backupText(){
   const out=[];
-  SONGS.forEach((x,i)=>{const d=load(i);if(!d.chart)return;out.push("{title: "+x[0]+"}\n{key: "+(d.minor?MIN:MAJ)[d.orig||0]+"}\n"+d.chart)});
+  SONGS.forEach((x,i)=>{const d=load(i);if(!d.chart)return;out.push("{title: "+x[0]+"}\n"+(x[1]?"{artist: "+x[1]+"}\n":"")+"{key: "+keyName(d.orig||0,d.minor)+"}\n"+(d.last!==undefined?"{last_key: "+keyName(d.last,d.minor)+"}\n":"")+d.chart)});
   return out.join("\n\n---\n\n");
 }
 let bdl=null;
@@ -911,11 +1009,15 @@ new MutationObserver(()=>{$("#rstat").textContent=$("#sstatus").textContent;$("#
 $("#rtog").onclick=()=>{$("#read").classList.toggle("nobar");rmark(true)};
 let rt=0;
 addEventListener("resize",()=>{if(!$("#read").hidden){clearTimeout(rt);rt=setTimeout(buildRead,150)}});
-const THEMES=["auto","paper","dark"],TL={auto:"Auto",paper:"Black on white",dark:"Dark"};
+const THEMES=["auto","paper","black","dark"],TL={auto:"Auto",paper:"Black on white",black:"White on black",dark:"Dark blue"};
 let thm="auto";try{thm=localStorage.getItem("theme")||"auto"}catch(e){}
 if(!THEMES.includes(thm))thm="auto";
 function applyTheme(){const r=document.documentElement;if(thm==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",thm);$("#theme").textContent="Theme: "+TL[thm]}
-$("#theme").onclick=()=>{thm=THEMES[(THEMES.indexOf(thm)+1)%3];try{localStorage.setItem("theme",thm)}catch(e){}applyTheme()};
+$("#theme").onclick=()=>{thm=THEMES[(THEMES.indexOf(thm)+1)%THEMES.length];try{localStorage.setItem("theme",thm)}catch(e){}if(thm==="black"||thm==="paper")setDark(thm==="black");applyTheme()};
+/* The full-screen reader keeps its own choice, so it can be flipped in the middle of a song */
+function setDark(on){$("#read").classList.toggle("dark",on);$("#rdark").textContent=on?"Black on white":"White on black";try{localStorage.setItem("rdark",on?"1":"0")}catch(e){}}
+let rd0="0";try{rd0=localStorage.getItem("rdark")||(thm==="black"?"1":"0")}catch(e){}setDark(rd0==="1");
+$("#rdark").onclick=()=>setDark(!$("#read").classList.contains("dark"));
 applyTheme();
 function timedTick(){
   const now=performance.now(),dt=now-slast;slast=now;
