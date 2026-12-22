@@ -118,6 +118,10 @@ const CSS=`
 #tidy .to.hd .tr{font-size:.85rem;font-weight:700;color:var(--dim)}
 #tidy .to.ch .tr{font-family:var(--mono);font-size:.85rem;color:var(--chord,#d4571c)}
 #tidy .to>button{flex:none;width:46px;padding:0;background:none;border:0;color:#b3261e;font-size:1.6rem;line-height:1}
+#tidy .to>button.pen{color:var(--ink);opacity:.75;width:40px;display:flex;align-items:center;justify-content:center}
+#tidy .to>button.ok{width:auto;height:auto;align-self:center;margin:0 .5rem;padding:.3rem .8rem;min-height:40px;font-size:.9rem;background:var(--btn);color:var(--btnink,#fff)}
+#tidy .to.ing{border-color:#e8590c;box-shadow:0 0 0 2px #e8590c}
+#tidy .te{display:block;width:100%;box-sizing:border-box;min-height:0;font:inherit;font-size:max(16px,1.05rem);line-height:1.5;color:var(--ink);background:transparent;border:0;outline:0;padding:.2rem 0;margin:0;resize:none;overflow:hidden}
 #tidy .wo{padding:.22rem .14em;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #tidy .wo.on{background:#e8590c40;box-shadow:inset 0 -3px 0 #e8590c}
 #tidy .tj{display:flex;justify-content:center;align-items:center;min-height:.5rem;color:var(--dim)}
@@ -149,9 +153,9 @@ function open(o){
   const V=E("div","tv");V.setAttribute("role","group");V.setAttribute("aria-label","View");cur.v=["Sections","Lines"].map((t,k)=>{const x=E("button","",t);x.type="button";x.onclick=()=>{cur.lines=!!k;cur.w=null;draw();cur.b.scrollTop=0};V.append(x);return x});h.append(V);
   cur.b=E("div","tb");wire(cur.b);cur.pick=E("div","tf pk");cur.pick.hidden=true;cur.c=E("div","tc");cur.b.append(cur.c);cur.f=E("div","tf");
   const F=cur.f,B=(t,c,f)=>{const x=E("button",c,t);x.type="button";x.onclick=()=>{if(Date.now()-tapT>350)f()};F.append(x);return x};
-  cur.del=B("","del",()=>{const n=cur.S.filter(s=>s.sel);if(!n.length)return;snap();cur.S=drop(s=>s.sel);draw()});
+  cur.del=B("","del",()=>{flush();const n=cur.S.filter(s=>s.sel);if(!n.length)return;snap();cur.S=drop(s=>s.sel);draw()});
   B("Cancel","",()=>finish(null));
-  cur.un=B("Undo","",()=>{const u=cur.undo.pop();if(u){cur.S=u;cur.w=null;draw()}});
+  cur.un=B("Undo","",()=>{flush();const u=cur.undo.pop();if(u){cur.S=u;cur.w=null;draw()}});
   const z=B("A+","",()=>{cur.z=cur.z>.9?.52:cur.z+.16;box.style.setProperty("--tz",cur.z+"rem")});z.setAttribute("aria-label","Change text size");cur.zb=z;
   cur.done=B("","done go",()=>finish(result()));
   box.append(h,cur.b,F,cur.pick);box.style.setProperty("--tz",cur.z+"rem");
@@ -181,8 +185,27 @@ const words=l=>[...l.matchAll(/\S+/g)].map(m=>({a:m.index,b:m.index+m[0].length,
 const part=(it,a,b)=>fix(it,chs(it.c).filter(x=>x.p>=a&&x.p<b).map(x=>({p:x.p-a,t:x.t})),it.l.slice(a,b));
 const glue=(x,y)=>{const o=x.l.trimEnd().length+1;return{...x,c:lay([...chs(x.c),...chs(y.c).map(q=>({p:q.p+o,t:q.t}))]),l:x.l.trimEnd()+" "+y.l.trimStart()}};
 const cutOut=(it,a,b)=>{while(it.l[b]===" ")b++;return{...it,c:lay(chs(it.c).map(x=>({p:x.p<a?x.p:x.p<b?a:x.p-(b-a),t:x.t}))),l:(it.l.slice(0,a)+it.l.slice(b)).trimEnd()}};
+/* Typing in a line. Every keystroke moves the chords after it along, so they stay over their words.
+   flush puts the typed line back into the song; a line left empty goes back to how it was (the cross is for deleting) */
+function shift(C,was,now){
+  let a=0;while(a<was.length&&a<now.length&&was[a]===now[a])a++;let z=0;while(z<was.length-a&&z<now.length-a&&was[was.length-1-z]===now[now.length-1-z])z++;
+  const oe=was.length-z,ne=now.length-z;return C.map(x=>({...x,p:x.p>=oe&&!(x.p===a&&oe===a&&a===0)?x.p+ne-oe:x.p<=a?x.p:Math.min(x.p,ne)}));
+}
+function flush(){
+  const d=cur.ed;if(!d)return;cur.ed=null;const it=d.I[d.i],l=it.l;
+  if(!l.trim()||l.trimEnd()===d.was.l.trimEnd()){d.I[d.i]=d.was;cur.undo.pop();return}
+  d.I[d.i]=it.only?{...it,l:l.trimEnd()}:fix(it,d.C,l);put(d.I);
+}
+function typeIn(i,k){
+  flush();cur.w=null;draw();snap();const I=items(),it=I[i],r=box.querySelector('.to[data-i="'+i+'"]');cur.ed={I,i,was:{...it},C:chs(it.c)};
+  const t=E("textarea","te"),c=r.querySelector(".tc2"),ok=E("button","sm ok","Done");t.rows=1;t.value=it.l;t.setAttribute("aria-label","Edit this line");t.autocapitalize="off";t.spellcheck=false;
+  const fit=()=>{t.style.height="auto";t.style.height=t.scrollHeight+2+"px"};
+  t.oninput=()=>{const d=cur&&cur.ed;if(!d)return;const nl=/\n$/.test(t.value),v=t.value.replace(/\s*\n\s*/g,nl?"":" ");if(v!==t.value)t.value=v;d.C=shift(d.C,I[i].l,v);I[i]={...I[i],l:v};if(c)c.textContent=lay(d.C.map(x=>({...x})));fit();if(nl)draw()};
+  ok.type="button";ok.onclick=()=>draw();r.querySelector(".tr").replaceWith(t);r.querySelectorAll(":scope>button").forEach(x=>x.remove());r.append(ok);r.classList.add("ing");fit();
+  const at0=k===undefined?t.value.length:words(it.l)[k].b;t.focus({preventScroll:true});t.setSelectionRange(at0,at0);setTimeout(()=>{if(t.isConnected)t.scrollIntoView({block:"center"})},250);
+}
 /* f gets the items, and the ends of what is underlined */
-function edit(f){snap();const I=items(),r=cur.w&&ends();const N=f(I,r);put(N||I);cur.w=null;draw()}
+function edit(f){flush();snap();const I=items(),r=cur.w&&ends();const N=f(I,r);put(N||I);cur.w=null;draw()}
 const ends=()=>{const{a,b}=cur.w;return a.i<b.i||(a.i===b.i&&a.k<=b.k)?[a,b]:[b,a]};
 const joinUp=i=>edit(I=>{I.splice(i-1,2,glue(I[i-1],I[i]))});
 const splitAt=(i,k)=>edit(I=>{const it=I[i],p=words(it.l)[k].a;I.splice(i,1,part(it,0,p),{...part(it,p,1e9),g:false})});
@@ -200,7 +223,7 @@ function drawLines(){
     if(can){const j=E("div","tj"+(it.g||p.s!==it.s?" gap":"")),b=E("button","sm","Join");b.type="button";b.setAttribute("aria-label","Join these two lines");b.onclick=()=>joinUp(i);j.append(b);cur.c.append(j)}else if(p)cur.c.append(E("div","tj"));
     const r=E("div","to"+(it.head?" hd":"")+(it.only?" ch":"")),box=E("div","tx"),x=E("button","","\u00d7");r.dataset.i=i;
     if(it.c)box.append(E("div","tc2",it.c));const l=E("div","tr");words(it.l).forEach((w,k)=>{const e=E("span","wo",w.t);e.dataset.i=i;e.dataset.k=k;l.append(e," ")});box.append(l);
-    x.type="button";x.setAttribute("aria-label","Delete line: "+it.l.trim());x.onclick=()=>edit(J=>{J.splice(i,1)});r.append(box,x);cur.c.append(r)});
+    x.type="button";x.setAttribute("aria-label","Delete line: "+it.l.trim());x.onclick=()=>edit(J=>{J.splice(i,1)});const pe=E("button","pen");pe.type="button";pe.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500"/></svg>';pe.setAttribute("aria-label","Edit line: "+it.l.trim());pe.onclick=()=>typeIn(i);r.append(box,pe,x);cur.c.append(r)});
   paint();
 }
 function paint(){
@@ -212,6 +235,7 @@ function paint(){
   if(!one&&!whole&&!odd)add("Make this one line",oneLine,"go");
   if(a.k&&!odd)add("New line from here",()=>splitAt(a.i,a.k));
   if(one&&!a.k&&a.i&&!odd&&!I[a.i-1].head&&!I[a.i-1].only)add("Join to the line above",()=>joinUp(a.i));
+  if(a.i===b.i)add("Type in this line",()=>typeIn(a.i,b.k));
   add(whole?"Delete this line":one?"Delete this word":"Delete these words",cutWords,"cut");
   add("Clear",()=>{cur.w=null;paint()});
   setTimeout(()=>{const w=cur&&cur.w&&box.querySelector('.wo[data-i="'+cur.w.b.i+'"][data-k="'+cur.w.b.k+'"]');if(w){const o=w.getBoundingClientRect().bottom+12-P.getBoundingClientRect().top;if(o>0)cur.b.scrollTop+=o}},20);
@@ -231,10 +255,11 @@ addEventListener("pointerup",()=>{if(!drag||!cur)return;const{p,moved,hold}=drag
 addEventListener("pointercancel",()=>{if(drag&&cur&&(drag.moved||drag.hold)){cur.w=null;paint()}drag=null});
 const live=s=>s.L.filter(l=>l.trim()).length;
 function result(){
-  const left=[];cur.S.forEach(s=>{if(s.j)s.L.forEach(l=>{if(l.trim())left.push(bare(l))})});
-  return{text:cur.S.reduce((a,s)=>{const t=s.L.join("\n").replace(/^\n+|\s+$/g,"");return!t.trim()?a:a?a+(s.gap?"\n\n":"\n")+t:t},""),title:(cur.title||"").trim(),left,changed:cur.undo.length>0};
+  flush();const left=[];cur.S.forEach(s=>{if(s.j)s.L.forEach(l=>{if(l.trim())left.push(bare(l))})});
+  return{text:(flush(),cur.S).reduce((a,s)=>{const t=s.L.join("\n").replace(/^\n+|\s+$/g,"");return!t.trim()?a:a?a+(s.gap?"\n\n":"\n")+t:t},""),title:(cur.title||"").trim(),left,changed:cur.undo.length>0};
 }
 function draw(){
+  flush();
   const top=cur.b.scrollTop,sel=cur.S.filter(s=>s.sel),n=sel.reduce((a,s)=>a+live(s),0);cur.c.textContent="";
   cur.c.className=cur.lines?"tn":"tc";cur.v.forEach((x,k)=>{const on=!!k===!!cur.lines;x.className=on?"on":"";x.setAttribute("aria-pressed",on)});cur.pick.hidden=true;cur.f.hidden=false;
   if(cur.lines)drawLines();else cur.S.forEach(s=>{
@@ -245,7 +270,7 @@ function draw(){
     const w=E("div","tw");w.append(E("span","",s.sel?(s.why.length&&s.j?s.why.slice(0,2).join(", "):"Marked to delete"):""));
     const e=E("button","sm","Edit lines");e.type="button";e.onclick=()=>{s.sel=false;cur.lines=true;draw();const i=items().findIndex(x=>x.s===s),q=box.querySelector('.to[data-i="'+i+'"]');if(q)cur.b.scrollTop+=q.getBoundingClientRect().top-cur.b.getBoundingClientRect().top-8};w.append(e);d.append(w);cur.c.append(d)});
   if(!cur.S.length)cur.c.append(E("p","none","Everything has been deleted. Tap Undo to bring it back."));
-  cur.p.textContent=cur.lines?"To underline some words, tap the first one and then the last one, or hold a word and slide. Then join, split or delete them.":sel.length?"The red parts will be deleted. Tap a section to add it or take it out.":(cur.undo.length?"That's gone. ":"")+"Tap any section that isn't part of the song, then Delete.";
+  cur.p.textContent=cur.lines?"Tap the pencil to type in a line. To underline some words, tap the first one and then the last one, or hold a word and slide. Then join, split or delete them.":sel.length?"The red parts will be deleted. Tap a section to add it or take it out.":(cur.undo.length?"That's gone. ":"")+"Tap any section that isn't part of the song, then Delete.";
   cur.del.disabled=!sel.length;cur.del.textContent=sel.length?"Delete "+(sel.length===1?"this section":"these "+sel.length+" sections")+" ("+many(n,"line")+")":"Nothing marked to delete";
   cur.del.hidden=!!cur.lines&&!sel.length;cur.zb.hidden=!!cur.lines;cur.un.hidden=!cur.undo.length;cur.done.textContent=sel.length?"Keep it all":(cur.o.done||"Done");cur.b.scrollTop=top;
 }
@@ -254,6 +279,6 @@ function finish(r){if(closing)return;closing=1;pend=r;const st=history.state;if(
 function shut(){if(!cur)return;const o=cur.o,r=pend;pend=undefined;closing=0;cur=null;box.hidden=true;box.innerHTML="";document.body.style.overflow="";if(r)o.onDone(r);else if(o.onCancel)o.onCancel()}
 addEventListener("popstate",()=>{if(cur){if(!closing)pend=null;shut()}});
 /* keys must not reach the app underneath */
-addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape"){e.preventDefault();finish(null)}e.stopPropagation()},true);
+addEventListener("keydown",e=>{if(!cur)return;const ty=e.target.classList&&e.target.classList.contains("te");if(ty&&(e.key==="Escape"||(e.key==="Enter"&&!e.isComposing))){e.preventDefault();draw()}else if(e.key==="Escape"){e.preventDefault();finish(null)}e.stopPropagation()},true);
 return{scan,marked,open,guessTitle,busy:()=>!!cur};
 })();

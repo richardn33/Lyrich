@@ -1,5 +1,5 @@
 // Newest version when online, the saved copy when there is no signal.
-const CACHE = "lyrich-9", FILES = ["./", "pack.js", "lengths.js", "live.js", "tidy.js", "qr.js", "watch.html", "site.js", "manifest.webmanifest", "icon-p192.png"];
+const CACHE = "lyrich-10", FILES = ["./", "pack.js", "lengths.js", "live.js", "tidy.js", "qr.js", "watch.html", "site.js", "manifest.webmanifest", "icon-p192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener("activate", e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("lyrich-") && k !== CACHE) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener("fetch", e => {
