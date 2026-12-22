@@ -234,11 +234,12 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div class="row"><button id="setnew" class="go">Create set list</button><button id="livebtn">Stream to audience</button></div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Build: 22 Dec, 10:30, web version. If you can read this line, you are on the latest version.</p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">22 Dec, 11:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
 
 <main id="setv" hidden>
-  <div class="row"><button id="setstart" class="go">Start set</button><button id="setord">Change order</button><button id="setedit">Add or remove songs</button><button id="setdel">Delete set</button></div>
+  <div class="row"><button id="setstart" class="go">Start set</button><button id="setord">Change order</button><button id="setedit">Add or remove songs</button><button id="setlive">Stream to audience</button><button id="setdel">Delete set</button></div>
   <p id="setmsg" class="empty" role="status"></p>
   <p id="setready" class="empty" role="status"></p>
   <ul id="setlist"></ul>
@@ -1757,6 +1758,7 @@ setInterval(castTick,120);
 function castShow(){
   const up=cast?cast.up():0,on=!!cast;
   $("#livebtn").textContent=on?(up?"\u25cf Streaming live":"\u25cf Streaming: no signal"):"Stream to audience";
+  $("#setlive").textContent=$("#livebtn").textContent;
   $("#rlive").textContent=on?"Stop streaming":"Stream";$("#rlivedot").hidden=!on;$("#rlivedot").textContent=up?"LIVE":"NO SIGNAL";
   $("#castgo").textContent=on?"Stop streaming":"Start streaming";
   $("#castst").textContent=!on?"Not streaming.":up?"Streaming, through "+up+" of "+cast.of+" relays. "+(up>1?"":"Only one is working, so there is no spare. ")+"Open a song full screen and the words appear on everyone's phone.":"Trying to connect. Check this phone has a signal.";
@@ -1778,7 +1780,7 @@ async function showCast(){
   if(!ROOM){try{ROOM=await Live.newRoom();roomSave()}catch(e){$("#castst").textContent="Streaming isn't available in this browser. Try Chrome.";return}}
   castQR();castShow();
 }
-$("#livebtn").onclick=()=>{location.hash="stream"};
+$("#livebtn").onclick=$("#setlive").onclick=()=>{location.hash="stream"};
 $("#castgo").onclick=()=>cast?castStop():castStart();
 $("#rlive").onclick=()=>cast?castStop():castStart();
 $("#castl").onclick=()=>{castCh=false;castQR()};$("#castc").onclick=()=>{castCh=true;castQR()};
@@ -1792,6 +1794,22 @@ $("#castnew").onclick=async()=>{
   const was=!!cast;await castStop();ROOM=await Live.newRoom();roomSave();roomArm=0;$("#castnew").textContent="Make new links";castQR();$("#castmsg").textContent="New links made.";if(was)castStart();
 };
 castShow();if(ROOM&&ROOM.on)castStart().catch(()=>{});
+/* Android keeps an app open for days, so it looks for a new version whenever it comes back to the screen.
+   It reloads by itself only from the song list or a set list; anywhere else it waits */
+const VER=$("#ver").textContent;let verT=0;
+function freshLoad(v){try{sessionStorage.setItem("upd",v)}catch(e){}location.replace(location.pathname+"?u="+Date.now()+location.hash)}
+async function verCheck(asked){
+  if(!asked&&(document.hidden||Date.now()-verT<60000))return;verT=Date.now();
+  let v="";try{v=(await(await fetch("version.txt?"+Date.now(),{cache:"no-store"})).text()).trim()}catch(e){}
+  if(!v||v.length>40){if(asked)$("#updmsg").textContent="Couldn't check. Is there a signal?";return}
+  if(v===VER){if(asked)$("#updmsg").textContent="You have the latest version.";return}
+  let tried="";try{tried=sessionStorage.getItem("upd")||""}catch(e){}
+  const calm=(!$("#menu").hidden&&!editing||!$("#setv").hidden&&!setOrder)&&$("#read").hidden&&!srun;
+  if(asked||(calm&&tried!==v)){freshLoad(v);return}
+  $("#updbar").hidden=false;$("#updnow").onclick=()=>freshLoad(v);
+}
+$("#upd").onclick=()=>{$("#updmsg").textContent="Checking...";verCheck(true)};
+document.addEventListener("visibilitychange",()=>verCheck());setInterval(verCheck,300000);setTimeout(verCheck,1500);
 addEventListener("hashchange",()=>route());
 $("#minor").checked=false;route();
 </script>
