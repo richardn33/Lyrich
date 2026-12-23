@@ -21,7 +21,8 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
 #st{font-size:.8rem;white-space:nowrap}
 #st::before{content:"";display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#aaa;margin-right:.35rem}
 #st.on::before{background:#5fe08a}
-#words{flex:1;overflow-y:auto;padding:28vh 1rem 60vh;font-size:var(--fs,1.7rem);line-height:1.35;overflow-wrap:break-word;-webkit-overflow-scrolling:touch}
+#words::before,#words::after{content:"";display:block;height:28vh}#words::after{height:60vh}
+#words{flex:1;min-height:0;overflow-y:auto;padding:0 1rem;font-size:var(--fs,1.7rem);line-height:1.35;overflow-wrap:break-word;-webkit-overflow-scrolling:touch}
 #words div{padding:.12em .5rem;border-left:.3rem solid transparent}
 #words .l{font-weight:600;color:var(--dim)}
 #words .l.near{color:var(--ink)}
@@ -36,6 +37,18 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
 #wait img{width:96px;height:96px;border-radius:22%}
 #wait p{font-size:1.35rem;font-weight:600;margin:0;max-width:22rem}
 #wait small{color:var(--dim);font-size:1rem;max-width:20rem}
+/* the advert: never more than a third of the screen, below the words and never over them */
+#ad{flex:none;max-height:33vh;max-height:33dvh;overflow-y:auto;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;position:relative;padding:.6rem 3.2rem calc(.6rem + env(safe-area-inset-bottom,0px)) .8rem;border-top:2px solid var(--ink);background:var(--bg);color:var(--ink)}
+#ad img{height:3.2rem;width:auto;flex:none}
+.dark #ad img{filter:invert(1)}
+#adb{display:flex;flex-wrap:wrap;gap:.4rem;flex:1 1 8.5rem}
+#adb>*{font:600 .9rem system-ui,sans-serif;min-height:44px;padding:0 .8rem;border-radius:10px;border:1.5px solid var(--ink);background:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex:1 1 auto;cursor:pointer;white-space:nowrap}
+#adb a{background:var(--ink);color:var(--bg)}
+#adx{position:absolute;top:.3rem;right:.3rem;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:1.5rem;cursor:pointer}
+#adg{list-style:none;margin:0;padding:0;flex:1 1 16rem;font-size:.92rem;line-height:1.3}
+#adg li{padding:.3rem 0;border-top:1px solid var(--dim)}#adg li:first-child{border-top:0}
+#adg b{display:block}
+@media (max-height:500px){#adg li{padding:.1rem 0}#adg{font-size:.85rem}#ad{padding-top:.3rem;padding-bottom:.3rem;align-items:flex-start}#ad img{height:2.6rem}#adb{flex:0 1 auto}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -43,6 +56,12 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
 <header><h1 id="ti">Sing along</h1><span id="st" role="status">Connecting</span><button id="chb" aria-pressed="false" hidden>Chords</button><button id="sm" aria-label="Smaller words">A−</button><button id="lg" aria-label="Larger words">A+</button></header>
 <main id="words" hidden></main>
 <main id="wait"><img src="icon-p192.png" alt=""><p id="wt">Connecting...</p><small id="ws">The words will appear here by themselves.</small></main>
+<aside id="ad" aria-label="Richard Navarro: follow and gigs" hidden>
+  <img src="navarro.svg" alt="Richard Navarro">
+  <div id="adb"><a href="https://www.instagram.com/navarrorichard/" target="_blank" rel="noopener noreferrer">Follow on Instagram</a><button id="adt" aria-expanded="false" aria-controls="adg">Upcoming gigs</button></div>
+  <ul id="adg" hidden></ul>
+  <button id="adx" aria-label="Close">×</button>
+</aside>
 <script src="live.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -97,6 +116,37 @@ function show() {
   if (!live) $("#wt").textContent = !pos ? (room && room.up() ? "Waiting for the show to start" : "Connecting...") : pos.end ? "That's all for now. Thank you for singing!" : pos.s ? "Here comes the next song..." : "Next song coming up";
   return live;
 }
+/* The gigs, by date. Each one leaves the list by itself when its day comes */
+const GIGS = [
+  ["2026-12-26", "King's Head, Deal (Boxing Day sing-along show)"],
+  ["2027-01-31", "The Waterfront, Hythe"],
+  ["2027-03-05", "Coach and Horses, Whitstable"],
+  ["2027-04-16", "Venue to be announced"]
+];
+/* A small advert during every fourth song, counted on each phone. A song counts once it has been up for 8 seconds, so flicking past one doesn't */
+const EVERY = 4;
+let adN = 0, adSong = "", adT = 0;
+try { adN = +sessionStorage.getItem("ad:n") || 0; adSong = sessionStorage.getItem("ad:s") || ""; } catch (e) {}
+const keepLine = () => { if (shownSong) mark(true); };
+function gigsLeft() { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); return GIGS.filter(g => g[0] > today); }
+function adOpen(on) { $("#adg").hidden = !on; $("#adt").setAttribute("aria-expanded", on); }
+function adShow(on) {
+  if (on) {
+    const L = gigsLeft(), u = $("#adg"); while (u.firstChild) u.firstChild.remove();
+    L.forEach(([d, v]) => { const li = document.createElement("li"), b = document.createElement("b"); b.textContent = new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }); li.append(b, v); u.append(li); });
+    $("#adt").hidden = !L.length; adOpen(false);
+  }
+  $("#ad").hidden = !on; keepLine();
+}
+function adCount(id) {
+  if (id === adSong) return;
+  adSong = id; adShow(false); clearTimeout(adT);
+  try { sessionStorage.setItem("ad:s", id); } catch (e) {}
+  adT = setTimeout(() => { adN++; try { sessionStorage.setItem("ad:n", adN); } catch (e) {} if (adN % EVERY === 0) adShow(true); }, 8000);
+}
+$("#adx").onclick = () => adShow(false);
+$("#adt").onclick = () => { adOpen($("#adg").hidden); keepLine(); };
+if (/[?&]ad\b/.test(location.search)) setTimeout(() => adShow(true), 0); // ?ad on the link shows it straight away, to see how it looks
 let shownSong = null, shownAt = -9;
 function heard(d) {
   lastHeard = Date.now();
@@ -105,6 +155,7 @@ function heard(d) {
   if (!live) { shownSong = null; return; }
   const tag = song.s + "|" + song.n0;
   if (tag !== shownSong) { build(); shownSong = tag; held = 0; shownAt = -9; }
+  adCount(String(song.s).replace(/-\d+$/, ""));
   if (pos.i !== shownAt) { mark(shownAt === -9); shownAt = pos.i; }
 }
 function status() {
