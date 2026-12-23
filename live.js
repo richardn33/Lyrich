@@ -80,5 +80,25 @@ window.Live = (() => {
     }).catch(() => {}); } }));
     return { up: () => all.filter(x => x.ok).length };
   }
-  return { newRoom, host, watch };
+  /* A class's letter box, for Songlodge. A child sends their initials and their beaver, locked with the class code. It waits at the relays until the teacher's page takes it out.
+     The slow key makes a short code hard to guess. The name of the box comes from the same slow sum, so it gives nothing away */
+  const boxes = {};
+  const boxOf = code => boxes[code] = boxes[code] || (async () => {
+    const k = await sub.importKey("raw", te.encode(code), "PBKDF2", false, ["deriveBits"]), u = new Uint8Array(await sub.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: te.encode("songlodge class box 1"), iterations: 600000 }, k, 224));
+    const aes = await sub.importKey("raw", u.slice(0, 16), "AES-GCM", false, ["encrypt", "decrypt"]);
+    return { room: "songlodge/" + b64(u.slice(16)), lock: async d => { const iv = crypto.getRandomValues(new Uint8Array(12)); return join(iv, new Uint8Array(await sub.encrypt({ name: "AES-GCM", iv }, aes, te.encode(JSON.stringify(d))))); }, open: async u8 => JSON.parse(td.decode(await sub.decrypt({ name: "AES-GCM", iv: u8.slice(0, 12) }, aes, u8.slice(12)))) };
+  })();
+  // the teacher's side: on(id, data) for each letter. take(id) empties it from every relay and tells the child
+  async function inbox(code, name, on, onState) {
+    const B = await boxOf(code), hello = await B.lock({ name }), none = new Uint8Array(0);
+    const all = RELAYS.map(u => { const x = relay(u, { topics: [B.room + "/in/+"], onState: () => { if (x && x.ok) x.pub(B.room + "/on", hello, true); onState && onState(); }, onMsg: (t, u8) => { if (u8.length < 30 || u8.length > 2000) return; const id = t.split("/").pop(); if (/^[\w-]{6,40}$/.test(id)) B.open(u8).then(d => on(id, d)).catch(() => {}); } }); return x; });
+    return { up: () => all.filter(x => x.ok).length, async take(id) { const ok = await B.lock({ ok: id }); all.forEach(x => { x.pub(B.room + "/in/" + id, none, true); x.pub(B.room + "/ok/" + id, ok); }); }, close(gone) { all.forEach(x => { if (gone) x.pub(B.room + "/on", none, true); }); setTimeout(() => all.forEach(x => x.close()), gone ? 300 : 0); } };
+  }
+  // the child's side: say("sent"), say("class", name) when the code is a real class, say("got") when the teacher's page has it
+  async function post(code, id, data, say) {
+    const B = await boxOf(code), letter = await B.lock(data); let got = false, sent = false;
+    const all = RELAYS.map(u => { const x = relay(u, { topics: [B.room + "/on", B.room + "/ok/" + id], onState: () => { if (x && x.ok && !got) { x.pub(B.room + "/in/" + id, letter, true); if (!sent) { sent = true; say("sent"); } } }, onMsg: (t, u8) => { if (u8.length < 30) return; B.open(u8).then(d => { if (t.endsWith("/on")) say("class", String(d.name || "").slice(0, 30)); else if (d.ok === id && !got) { got = true; say("got"); } }).catch(() => {}); } }); return x; });
+    return { up: () => all.filter(x => x.ok).length, close: () => all.forEach(x => x.close()) };
+  }
+  return { newRoom, host, watch, inbox, post };
 })();
