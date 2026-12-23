@@ -54,19 +54,15 @@ function boxSVG(c,s,cls,what){
   return '<svg class="'+cls+'" viewBox="0 0 '+(X+9)+" "+(h+3)+'" role="img" aria-label="'+c.name+" on the "+what+": "+s.f.map((f,i)=>f<0?"not played":f===0?"open":"fret "+f+" finger "+s.g[i]).join(", ")+'">'+o+"</svg>";
 }
 const guitarSVG=c=>boxSVG(c,guitarShape(c),"gt","guitar"),ukeSVG=c=>boxSVG(c,ukeShape(c),"uk","ukulele");
-/* bass: tab for the root, the fifth and the octave. A chord such as C/E gets its bass note and the octave.
-   Each note is [string, fret, finger, name], strings from low E */
-function bassNotes(c){
-  const r=c.bass?idx(c.bass):c.root,e=(r+8)%12,s=e<=4?0:1,f=s?(r+3)%12:e,name=c.bass||c.names[0],out=[[s,f,f?1:0,name]],q=c.bass?0:c.I.find(i=>i>=6&&i<=8);
-  if(q)out.push([s+1,f+q-5,f?[2,3,4][q-6]:[1,2,3][q-6],c.names[c.I.indexOf(q)]]);
-  out.push([s+2,f+2,f?(q===7||!q?4:3):(q===7?3:2),name]);return out;
-}
+/* bass: tab for one note, the root, or the bass note of a chord such as C/E. It is [string, fret, finger, name], strings from low E,
+   always in the first four frets, one finger to a fret */
+function bassNote(c){const r=c.bass?idx(c.bass):c.root,s=r===2||r===3?2:(r+8)%12<=4?0:1,f=(r-[4,9,2][s]+12)%12;return[s,f,f,c.bass||c.names[0]]}
 function bassSVG(c){
-  const B=bassNotes(c),y=s=>14+(3-s)*13,x=i=>36+i*27,W=108;let o="";
-  ["E","A","D","G"].forEach((n,s)=>{o+='<text x="5" y="'+(y(s)+3.4)+'" font-size="9.500" font-weight="700" text-anchor="middle" fill="currentColor">'+n+'</text><path d="M13 '+y(s)+"H"+W+'" stroke="currentColor" stroke-width="1"/>'});
-  B.forEach(([s,f,g,n],i)=>{o+='<rect x="'+(x(i)-7)+'" y="'+(y(s)-7)+'" width="14" height="14" rx="4" fill="#ffcf4a"/><text x="'+x(i)+'" y="'+(y(s)+4.4)+'" font-size="12" font-weight="800" text-anchor="middle" fill="#1d1713">'+f+"</text>";
-    o+=(g?'<circle cx="'+x(i)+'" cy="67" r="6" fill="#7a1f1f"/><text x="'+x(i)+'" y="70.300" font-size="9.200" font-weight="800" text-anchor="middle" fill="#fff">'+g+"</text>":'<text x="'+x(i)+'" y="71" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">\u25cb</text>')+'<text x="'+x(i)+'" y="84" font-size="10" font-weight="700" text-anchor="middle" fill="currentColor">'+n+"</text>"});
-  return '<svg class="bs" viewBox="0 0 '+W+' 87" role="img" aria-label="'+c.name+" on the bass guitar: "+B.map(([s,f,g,n])=>n+", "+"EADG"[s]+" string "+(f?"fret "+f+" finger "+g:"open")).join("; ")+'">'+o+"</svg>";
+  const[n,f,g,name]=bassNote(c),y=s=>12+(3-s)*13,X=36,W=60;let o="";
+  ["E","A","D","G"].forEach((t,s)=>{o+='<text x="5" y="'+(y(s)+3.4)+'" font-size="9.500" font-weight="700" text-anchor="middle" fill="currentColor">'+t+'</text><path d="M13 '+y(s)+"H"+W+'" stroke="currentColor" stroke-width="1"/>'});
+  o+='<rect x="'+(X-8)+'" y="'+(y(n)-8)+'" width="16" height="16" rx="4.500" fill="#ffcf4a"/><text x="'+X+'" y="'+(y(n)+4.9)+'" font-size="13.500" font-weight="800" text-anchor="middle" fill="#1d1713">'+f+"</text>";
+  o+=(g?'<circle cx="'+X+'" cy="67" r="6.300" fill="#7a1f1f"/><text x="'+X+'" y="70.400" font-size="9.600" font-weight="800" text-anchor="middle" fill="#fff">'+g+"</text>":'<text x="'+X+'" y="71" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">\u25cb</text>')+'<text x="'+X+'" y="84.500" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">'+name+"</text>";
+  return '<svg class="bs" viewBox="0 0 '+(W+1)+' 88" role="img" aria-label="'+c.name+" on the bass guitar: "+name+", "+"EADG"[n]+" string, "+(f?"fret "+f+", finger "+g:"open")+'">'+o+"</svg>";
 }
 const anyPic=o=>!!o&&!!(o.k||o.g||o.u||o.b),chordPics=(c,o)=>(o.k?keyboardSVG(c):"")+(o.g?guitarSVG(c):"")+(o.u?ukeSVG(c):"")+(o.b?bassSVG(c):"");
 /* every chord in a line, in order, each with its name and pictures. o: {k: keyboard, g: guitar, u: ukulele, b: bass, z: size 0 to 2} */
