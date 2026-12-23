@@ -285,7 +285,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 13:22</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 14:27</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -457,6 +457,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <script src="lengths.js"></script>
 <script src="qr.js"></script>
 <script src="tidy.js"></script>
+<script src="syll.js"></script>
 <script src="chords.js"></script>
 <script src="live.js"></script>
 <script>
@@ -1002,7 +1003,6 @@ $("#sm").onclick=()=>{fs=Math.max(.7,fs-.1);$("#chart").style.setProperty("--fs"
 $("#lg").onclick=()=>{fs=Math.min(2.2,fs+.1);$("#chart").style.setProperty("--fs",fs+"rem")};
 /* Sing along: scrolls the chart in the chosen key and advances as you sing */
 let sl=[],si=0,srun=false,ssung=0,squiet=0,slast=0,slock=0,stimer=null,sctx=null,sstr=null,san=null,sbuf=null,srec=null,sbase=0,swords=0;
-const syll=w=>{const m=w.toLowerCase().replace(/[^a-z]/g,"").replace(/e$/,"").match(/[aeiouy]+/g);return Math.max(1,m?m.length:1)};
 const snorm=t=>t.toLowerCase().replace(/[^a-z' ]/g,"").split(/\s+/).filter(Boolean);
 function sstatus(t){$("#sstatus").textContent=t}
 function standItems(){
