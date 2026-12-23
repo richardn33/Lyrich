@@ -81,6 +81,7 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 #bdot{position:absolute;left:0;top:0;width:.36em;height:.36em;margin:-.18em 0 0 -.18em;border-radius:50%;background:#d4300c;pointer-events:none;z-index:2;will-change:transform}
 .dark #bdot{background:#ffb02e}
 .bnc .rw:not(.c):not(.h){padding-top:.42em}.bnc .it{line-height:1.75}.bnc .sg b,.bnc .pr{padding-bottom:.42em}.bnc :is(.pw,.rw.sgl){padding-top:0!important}
+#chart .ch{cursor:pointer;border-radius:4px}#chart .ch:hover{background:#8883}
 #shbox{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:1rem;width:min(26rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;box-sizing:border-box}
 #shbox::backdrop{background:#0009}
 #shbox h2{font:600 1.3rem var(--serif);margin:0 0 .4rem}
@@ -284,7 +285,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 11:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 12:30</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -352,6 +353,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <button id="tidybtn">Clean up and edit lines</button>
       <span id="msg" role="status"></span>
     </div>
+    <p class="empty" id="chhint" style="font-size:.85rem;margin:.2rem 0 .6rem">Tap a chord to change it. Hold a word to add one. On the full screen, hold the chord. Changes are kept in the song.</p>
     <pre id="chart"></pre>
   </div>
   <div id="stand" hidden>
@@ -519,17 +521,18 @@ function inline(l,s,flat){
 const untab=l=>{if(!l.includes("\t"))return l;let o="";for(const c of l)o+=c==="\t"?" ".repeat(8-o.length%8):c;return o};
 function build(chart,s,flat){
   const out=[];
-  chart.split("\n").forEach(l0=>{
-    const l=untab(l0);
-    if(/^\s*\\/.test(l)){out.push({t:"l",s:l.replace(/^(\s*)\\/,"$1")});return}
-    if(/^\s*\^/.test(l)){out.push({t:"c",s:chordLine(l.replace("^"," "),s,flat)});return}
-    if(/^\s*~/.test(l)){out.push({t:"h",s:l.replace(/^(\s*)~\s?/,"$1")});return}
+  /* n: the line of the chart it comes from. inl: the chords are in brackets among the words. from: where the chords start, after a heading */
+  chart.split("\n").forEach((l0,n)=>{
+    const l=untab(l0),put=(t,s,x)=>out.push({t,s,n,...x});
+    if(/^\s*\\/.test(l)){put("l",l.replace(/^(\s*)\\/,"$1"));return}
+    if(/^\s*\^/.test(l)){put("c",chordLine(l.replace("^"," "),s,flat));return}
+    if(/^\s*~/.test(l)){put("h",l.replace(/^(\s*)~\s?/,"$1"));return}
     const mh=l.match(/^(\s*\[[^\]]+\])\s+(\S.*)$/);
-    if(mh&&!CH.test(mh[1].replace(/[\[\]\s]/g,""))&&isChordLine(mh[2])){out.push({t:"h",s:mh[1]});out.push({t:"c",s:chordLine(mh[2],s,flat)});return}
+    if(mh&&!CH.test(mh[1].replace(/[\[\]\s]/g,""))&&isChordLine(mh[2])){put("h",mh[1]);put("c",chordLine(mh[2],s,flat),{from:l.length-mh[2].length});return}
     const two=inline(l,s,flat);
-    if(two){out.push({t:"c",s:two[0]});if(two[1].trim())out.push({t:"l",s:two[1]})}
-    else if(isChordLine(l))out.push({t:"c",s:chordLine(l,s,flat)});
-    else out.push({t:/^\s*\[[^\]]+\]\s*$/.test(l)||SECT.test(l)?"h":"l",s:l});
+    if(two){put("c",two[0],{inl:1});if(two[1].trim())put("l",two[1],{inl:1})}
+    else if(isChordLine(l))put("c",chordLine(l,s,flat));
+    else put(/^\s*\[[^\]]+\]\s*$/.test(l)||SECT.test(l)?"h":"l",l);
   });
   return out;
 }
@@ -580,17 +583,21 @@ function applyFont(){
   document.querySelectorAll(".fsel").forEach(x=>{x.value=lfont});
 }
 /* One chord line and its lyric line as HTML, each chord sitting on the words it belongs to */
-function pairHTML(c,l){
+const chTag=(t,n)=>n!==undefined&&isCh(t)?' class="ch" data-n="'+n+'"':"";
+/* a line of chords as it stands, with each chord marked so that it can be changed */
+const chLine=(s,n)=>s.split(/(\s+)/).map(t=>t.trim()?chTag(t,n)?"<span"+chTag(t,n)+">"+esc(t)+"</span>":esc(t):t).join("");
+const lyTag=n=>'<span class="ly" data-n="'+n+'">';
+function pairHTML(c,l,cn){
   const at=[...c.matchAll(/\S+/g)],end=Math.max(l.length,c.length),L=l.padEnd(end);
   if(!at.length)return esc(l);
-  return esc(L.slice(0,at[0].index))+at.map((m,i)=>'<span class="sg"><b>'+esc(m[0])+"</b>"+(esc(L.slice(m.index,at[i+1]?at[i+1].index:end))||"\u00a0")+"</span>").join("");
+  return esc(L.slice(0,at[0].index))+at.map((m,i)=>'<span class="sg"><b'+chTag(m[0],cn)+">"+esc(m[0])+"</b>"+(esc(L.slice(m.index,at[i+1]?at[i+1].index:end))||"\u00a0")+"</span>").join("");
 }
 function chartHTML(R){
   const out=[];
   for(let k=0;k<R.length;k++){
     const r=R[k],n=R[k+1];
-    if(r.t==="c"&&n&&n.t==="l"&&n.s.trim()){out.push(pairHTML(r.s,n.s));k++}
-    else out.push(r.t==="l"?esc(r.s):'<span class="'+r.t+'">'+esc(r.s)+"</span>");
+    if(r.t==="c"&&n&&n.t==="l"&&n.s.trim()){out.push(lyTag(n.n)+pairHTML(r.s,n.s,r.n)+"</span>");k++}
+    else out.push(r.t==="l"?lyTag(r.n)+esc(r.s)+"</span>":'<span class="'+r.t+'">'+(r.t==="c"?chLine(r.s,r.n):esc(r.s))+"</span>");
   }
   return out.join("\n");
 }
@@ -605,13 +612,13 @@ if(document.fonts)addEventListener("load",()=>["Playpen Sans","Newsreader","Arim
 let SHOW={k:0,g:0,u:0,b:0,z:1,d:0};try{Object.assign(SHOW,JSON.parse(localStorage.getItem("lib:show")||"{}"))}catch(e){}
 const pics=()=>anyPic(SHOW);
 /* A chord line and its lyric line, with each chord's picture above the word it belongs to */
-function picHTML(c,l){
+function picHTML(c,l,cn,ln){
   const at=[...c.matchAll(/\S+/g)].map(m=>({p:m.index,t:m[0]})),W=[...l.matchAll(/\S+/g)].map(m=>({p:m.index,e:m.index+m[0].length,t:m[0],c:[]})),lead=[],B=[];
   at.forEach(x=>{const w=W.find(w=>x.p<w.e);if(!w)lead.push(x.t);else w.c.push(x)});
-  const pic=t=>{const n=isCh(t)?t.replace(/^[(|]+|[|]+$/g,""):"",k=n?chordInfo(CH.test(n)?n:t):null;return '<span class="pc"><b>'+esc(t)+"</b>"+(k?"<span>"+chordPics(k,SHOW)+"</span>":"")+"</span>"},box=(c,t)=>'<span class="pq">'+(c.length?'<span class="pr">'+c.map(pic).join("")+"</span>":"")+(t?'<span class="pt">'+esc(t)+"</span>":"")+"</span>";
+  const pic=t=>{const n=isCh(t)?t.replace(/^[(|]+|[|]+$/g,""):"",k=n?chordInfo(CH.test(n)?n:t):null;return '<span class="pc'+(chTag(t,cn)?' ch" data-n="'+cn:"")+'"><b>'+esc(t)+"</b>"+(k?"<span>"+chordPics(k,SHOW)+"</span>":"")+"</span>"},box=(c,t)=>'<span class="pq">'+(c.length?'<span class="pr">'+c.map(pic).join("")+"</span>":"")+(t?'<span class="pt">'+esc(t)+"</span>":"")+"</span>";
   /* the words up to the next chord sit under this one */
   for(let i=0;i<W.length;){const c=W[i].c.map(x=>x.t),t=[W[i++].t];while(i<W.length&&!W[i].c.length)t.push(W[i++].t);B.push(box(c,t.join(" ")))}if(lead.length)B.push(box(lead,""));
-  return B.join(" ");
+  return ln===undefined?B.join(" "):lyTag(ln)+B.join(" ")+"</span>";
 }
 function shApply(){
   document.documentElement.style.setProperty("--kb",[115,155,215][SHOW.z]+"px");["#read","#sstage"].forEach(q=>$(q).classList.toggle("bnc",!!SHOW.d));
@@ -625,7 +632,7 @@ $("#shz").onchange=()=>shSet({z:+$("#shz").value});$("#shx").onclick=()=>$("#shb
 let dkey="",dT=0,dpos=null,drun=false;
 function dotFind(){
   const box=$("#read").hidden?$("#sstage"):$("#rstage"),L=[...box.querySelectorAll(box.id==="sstage"?".it.now":".rw.now:not(.c):not(.h)")],B=box.getBoundingClientRect(),ws=[];let w=null;
-  L.forEach(e=>{const T=document.createTreeWalker(e,4);let n;w=null;while(n=T.nextNode()){if(n.parentNode.closest("b,.c,svg"))continue;for(let i=0;i<n.data.length;i++){if(/\s/.test(n.data[i])){w=null;continue}const g=document.createRange();g.setStart(n,i);g.setEnd(n,i+1);const q=g.getBoundingClientRect();if(!q.width)continue;if(!w){w={t:"",l:q.left,r:q.right,y:q.top,h:q.height};ws.push(w)}w.t+=n.data[i];w.r=Math.max(w.r,q.right)}if(n.parentNode.className==="pt")w=null}});
+  L.forEach(e=>{const T=document.createTreeWalker(e,4);let n;w=null;while(n=T.nextNode()){if(n.parentNode.closest("b,.c,.ch,svg"))continue;for(let i=0;i<n.data.length;i++){if(/\s/.test(n.data[i])){w=null;continue}const g=document.createRange();g.setStart(n,i);g.setEnd(n,i+1);const q=g.getBoundingClientRect();if(!q.width)continue;if(!w){w={t:"",l:q.left,r:q.right,y:q.top,h:q.height};ws.push(w)}w.t+=n.data[i];w.r=Math.max(w.r,q.right)}if(n.parentNode.className==="pt")w=null}});
   const P=[];ws.forEach(w=>{const n=syll(w.t);for(let j=0;j<n;j++)P.push({x:(w.l+w.r)/2*1+(w.r-w.l)*((j+.5)/n-.5)-B.left+box.scrollLeft,y:w.y-B.top+box.scrollTop,h:w.h})});
   if(!P.length)return null;let d=$("#bdot");if(d)d.remove();d=document.createElement("i");d.id="bdot";d.setAttribute("aria-hidden","true");d.style.fontSize=Math.min(P[0].h/1.17,90)+"px";box.append(d);return{P,d,box};
 }
@@ -643,14 +650,15 @@ function dotTick(now){
   d.style.transform="translate("+(a.x+(b.x-a.x)*s)+"px,"+(a.y+(b.y-a.y)*s-a.h*.02-(still?0:Math.sin(Math.PI*k)*a.h*(same?.2:.1)))+"px)";
 }
 function renderChart(){
+  $("#chhint").hidden=!data.chart;
   const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target,flat=FLATKEYS.includes(rel);
   if(!data.chart){$("#chart").className="empty";$("#chart").style.whiteSpace="normal";$("#chart").textContent="No chart yet. Choose Edit chart and paste yours, with chords above the lyrics.";return}
   $("#chart").className="";$("#chart").style.whiteSpace="";
   if(pics()){
-    const R=build(data.chart,s,flat),o=[];for(let k=0;k<R.length;k++){const x=R[k],n=R[k+1];if(x.t==="c"){const w=n&&n.t==="l"&&n.s.trim();o.push('<div class="pw">'+picHTML(x.s,w?n.s:"")+"</div>");if(w)k++}else o.push('<div class="'+x.t+'">'+esc(x.s)+"</div>")}
+    const R=build(data.chart,s,flat),o=[];for(let k=0;k<R.length;k++){const x=R[k],n=R[k+1];if(x.t==="c"){const w=n&&n.t==="l"&&n.s.trim();o.push('<div class="pw">'+picHTML(x.s,w?n.s:"",x.n,w?n.n:undefined)+"</div>");if(w)k++}else o.push('<div class="'+x.t+'">'+(x.t==="l"?lyTag(x.n)+esc(x.s)+"</span>":esc(x.s))+"</div>")}
     $("#chart").className="pics";$("#chart").innerHTML=o.join("");return}
   if(lfont){$("#chart").innerHTML=chartHTML(build(data.chart,s,flat));return}
-  $("#chart").innerHTML=build(data.chart,s,flat).map(r=>r.t==="c"?`<span class="c">${esc(r.s)}</span>`:r.t==="h"?`<span class="h">${esc(r.s)}</span>`:esc(r.s)).join("\n");
+  $("#chart").innerHTML=build(data.chart,s,flat).map(r=>r.t==="c"?`<span class="c">${chLine(r.s,r.n)}</span>`:r.t==="h"?`<span class="h">${esc(r.s)}</span>`:lyTag(r.n)+esc(r.s)+"</span>").join("\n");
 }
 function open(i){
   $("#imp").hidden=true;cur=i;data=load(i);if(data.chart&&data.orig===undefined)Object.assign(data,guess(data.chart));
@@ -998,9 +1006,9 @@ const syll=w=>{const m=w.toLowerCase().replace(/[^a-z]/g,"").replace(/e$/,"").ma
 const snorm=t=>t.toLowerCase().replace(/[^a-z' ]/g,"").split(/\s+/).filter(Boolean);
 function sstatus(t){$("#sstatus").textContent=t}
 function standItems(){
-  const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target,out=[];let c="";
+  const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target,out=[];let c="",cn;
   build(data.chart||"",s,FLATKEYS.includes(rel)).forEach(r=>{
-    if(r.t==="c")c=r.s;else if(r.t==="l"&&r.s.trim()){out.push({c,l:r.s});c=""}
+    if(r.t==="c"){c=r.s;cn=r.n}else if(r.t==="l"&&r.s.trim()){out.push({c,l:r.s,cn,ln:r.n});c="";cn=undefined}
   });
   return out;
 }
@@ -1015,10 +1023,10 @@ function drawStand(){
   const st=$("#sstage");st.innerHTML="";
   sl.forEach((x,i)=>{
     const p=document.createElement("pre");p.className="it";p.dataset.i=i;
-    if(pics()&&x.c.trim()){p.classList.add("pw");p.innerHTML=picHTML(x.c,x.l);st.appendChild(p);return}
-    if(lfont){p.innerHTML=pairHTML(x.c,x.l);st.appendChild(p);return}
-    if(x.c.trim()){const a=document.createElement("span");a.className="c";a.textContent=x.c+"\n";p.appendChild(a)}
-    p.appendChild(document.createTextNode(x.l));st.appendChild(p);
+    if(pics()&&x.c.trim()){p.classList.add("pw");p.innerHTML=picHTML(x.c,x.l,x.cn,x.ln);st.appendChild(p);return}
+    if(lfont){p.innerHTML=lyTag(x.ln)+pairHTML(x.c,x.l,x.cn)+"</span>";st.appendChild(p);return}
+    if(x.c.trim()){const a=document.createElement("span");a.className="c";a.innerHTML=chLine(x.c,x.cn)+"\n";p.appendChild(a)}
+    p.insertAdjacentHTML("beforeend",lyTag(x.ln)+esc(x.l)+"</span>");st.appendChild(p);
   });
   smark();
 }
@@ -1187,7 +1195,7 @@ function swordsText(full){
   lastDone=again=true;endCut=swords;clearTimeout(endT);const was=cur;endT=setTimeout(()=>{if(srun&&cur===was&&lastDone)sgoTo(n)},2500);
 }
 document.addEventListener("keydown",e=>{
-  if($("#shbox").open)return;
+  if($("#shbox").open||ChordPick.isOpen)return;
   if(!$("#read").hidden){
     if(e.key==="Escape"){closeRead();return}
     if(e.key==="+"||e.key==="="){setRfs(rfs*1.15);return}
@@ -1220,7 +1228,7 @@ function readRows(){
   const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target;
   const out=[];let n=0,pend=-1;
   build(data.chart||"",s,FLATKEYS.includes(rel)).forEach(r=>{
-    const o={t:r.t,s:r.s,i:-1};
+    const o={t:r.t,s:r.s,i:-1,n:r.n};
     if(r.t==="c")pend=out.length;
     else if(r.t==="l"&&r.s.trim()){o.i=n;if(pend>=0&&pend===out.length-1)out[pend].i=n;n++;pend=-1}
     out.push(o);
@@ -1230,15 +1238,15 @@ function readRows(){
 function buildRead(){
   rrows=readRows();const st=$("#rstage");st.innerHTML="";
   const cols=Math.max(8,Math.floor((st.clientWidth-64)/(rfs*0.6)));
-  const mk=(t,cls,i)=>{const d=document.createElement("div");d.className=cls;d.dataset.i=i;d.textContent=t.trimEnd()||"\u00a0";st.appendChild(d)};
+  const mk=(t,cls,i,n)=>{const d=document.createElement("div"),x=t.trimEnd();d.className=cls;d.dataset.i=i;d.textContent=x||"\u00a0";if(x&&n!==undefined){if(cls==="rw c")d.innerHTML=chLine(x,n);else if(cls==="rw")d.innerHTML=lyTag(n)+esc(x)+"</span>"}st.appendChild(d)};
   for(let k=0;k<rrows.length;k++){
     const o=rrows[k],nx=rrows[k+1];
-    if(pics()&&o.t==="c"&&o.s.trim()){const two=nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i;mk("","rw pw",o.i);st.lastChild.innerHTML=picHTML(o.s,two?nx.s:"");if(two)k++;continue}
+    if(pics()&&o.t==="c"&&o.s.trim()){const two=nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i;mk("","rw pw",o.i);st.lastChild.innerHTML=picHTML(o.s,two?nx.s:"",o.n,two?nx.n:undefined);if(two)k++;continue}
     if(o.t==="c"&&nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i){
-      wrapPair(o.s,nx.s,cols).forEach(p=>{if(lfont&&p[0].trim()){mk("","rw sgl",o.i);st.lastChild.innerHTML=pairHTML(p[0],p[1].trimEnd());return}if(p[0].trim())mk(p[0],"rw c",o.i);mk(p[1],"rw",o.i)});k++;
+      wrapPair(o.s,nx.s,cols).forEach(p=>{if(lfont&&p[0].trim()){mk("","rw sgl",o.i);st.lastChild.innerHTML=lyTag(nx.n)+pairHTML(p[0],p[1].trimEnd(),o.n)+"</span>";return}if(p[0].trim())mk(p[0],"rw c",o.i,o.n);mk(p[1],"rw",o.i,nx.n)});k++;
     }else{
       const cls=o.t==="c"?"rw c":o.t==="h"?"rw h":"rw",ps=wrapPair("",o.s,cols);
-      if(!ps.length)mk("",cls,o.i);else ps.forEach(p=>mk(p[1],cls,o.i));
+      if(!ps.length)mk("",cls,o.i);else ps.forEach(p=>mk(p[1],cls,o.i,o.n));
     }
   }
   if(curSet){
@@ -1961,7 +1969,7 @@ function castPairs(R){
 /* Looks at the screen several times a second and sends what changed. A repeat every 5 seconds catches up anyone who dropped out */
 function castTick(){
   if(!cast)return;
-  const x=castNow(),key=x?SONGS[cur][2]+"|"+target+"|"+(data.chart||"").length:"",now=Date.now(),beat=now-castBeat>5000;
+  const x=castNow(),key=x?SONGS[cur][2]+"|"+target+"|"+(data.chart||"").length+"|"+chRev:"",now=Date.now(),beat=now-castBeat>5000;
   if(x&&key!==castSong){castN=now;cast.send("song",{s:SONGS[cur][2]+"-"+castN,n0:castN,...x})}
   castSong=key;
   if(x&&now-castFull>20000){castFull=now;cast.again("song")}
@@ -2076,6 +2084,34 @@ $("#upd").onclick=()=>{$("#updmsg").textContent="Checking...";verCheck(true)};
 document.addEventListener("visibilitychange",()=>verCheck());setInterval(verCheck,300000);setTimeout(verCheck,1500);
 addEventListener("hashchange",()=>route());
 shApply();requestAnimationFrame(dotTick);
+/* ---- Changing the chords while a song is going. On the chart page a tap on a chord is enough; on stage it has to be held, because a tap there moves the words on ---- */
+function chFind(e,tap){
+  const box=e.currentTarget,T=e.target;if(tap&&box.id!=="chart")return null;const c=T.closest(".ch");
+  if(c&&box.contains(c)){const n=+c.dataset.n,b=c.querySelector("b"),t=(b||c).textContent.trim(),core=CH.test(t)?t:t.match(EDGE)[2];return{n,k:[...box.querySelectorAll('.ch[data-n="'+n+'"]')].indexOf(c),chord:core.includes("(")?core:core.replace(/\)+$/,""),at:""}}
+  const L=!tap&&T.closest(".ly");if(!L)return null;const n=+L.dataset.n;const X=e.clientX,Y=e.clientY;
+  /* the words of this line up to the finger, wherever the line was broken */
+  let txt="",pos=-1;box.querySelectorAll('.ly[data-n="'+n+'"]').forEach(y=>{if(txt)txt+=" ";const W=document.createTreeWalker(y,4);let q;while(q=W.nextNode()){if(q.parentNode.closest("b,.ch,svg"))continue;if(pos<0)for(const m of q.data.matchAll(/\S+/g)){const g=document.createRange();g.setStart(q,m.index);g.setEnd(q,m.index+m[0].length);if([...g.getClientRects()].some(z=>X>z.left-5&&X<z.right+5&&Y>z.top-4&&Y<z.bottom+4)){pos=txt.length+m.index;break}}txt+=q.data;}});
+  if(pos<0)return null;const ws=[...txt.matchAll(/\S+/g)],w=ws.findIndex(m=>pos<m.index+m[0].length);return w<0?null:{n,w,chord:"",at:ws[w][0].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"")};
+}
+function chEdit(chart,h,name){
+  const L=chart.split("\n"),R=build(chart,0,false),row=R.find(r=>r.n===h.n&&r.t===(h.chord?"c":"l"));if(!row)return chart;let l=untab(L[h.n]);
+  const above=(j,fn)=>{let x=untab(L[j]);const up=/^\s*\^/.test(x)?x.indexOf("^"):-1;if(up>=0)x=x.replace("^"," ");x=fn(x);if(up>=0&&x.trim())x="^"+(x[0]===" "?x.slice(1):x);x.trim()?L[j]=x:L.splice(j,1)};
+  if(h.chord){if(row.inl){L[h.n]=inlineSet(l,h.k,name)}else above(h.n,x=>aboveSet(x,row.from||0,h.k,name))}
+  else if(row.inl)L[h.n]=inlineAdd(l,h.w,name,true);
+  else{const m=[...row.s.matchAll(/\S+/g)][h.w];if(!m)return chart;const up=R[R.indexOf(row)-1];if(up&&up.t==="c"&&!up.inl&&up.n===h.n-1)above(up.n,x=>aboveAdd(x,m.index+(up.from||0),name));else L.splice(h.n,0," ".repeat(m.index)+name)}
+  return L.join("\n");
+}
+let chRev=0;
+function chPut(id,chart){
+  const i=SONGS.findIndex(x=>x[2]===id);if(i<0)return;chRev++;if(i!==cur){const d=load(i);d.chart=chart;store(i,d);return}
+  data.chart=chart;store(cur,data);renderChart();const on=!$("#stand").hidden,rd=!$("#read").hidden;if(on||rd){sl=standItems();if(on)drawStand();if(rd)buildRead()}
+}
+function chAct(h){
+  if(!data.chart)return;const id=SONGS[cur][2],s=(target-(data.orig||0)+12)%12,rel=k=>FLATKEYS.includes(data.minor?(k+3)%12:k),song=build(data.chart,s,rel(target)).filter(r=>r.t==="c").flatMap(r=>r.s.split(/\s+/).filter(t=>CH.test(t)));
+  ChordPick.open({chord:h.chord,at:h.at,song,key:target,flat:rel(target),inst:["k","g","u","b"].find(k=>SHOW[k])||"",done:n=>{
+    if(SONGS[cur][2]!==id)return;const was=data.chart,now=chEdit(was,h,n&&niceName(tr(n,(12-s)%12,rel(data.orig||0)),rel(data.orig||0)));if(now===was)return;chPut(id,now);ChordPick.say(!n?h.chord+" deleted":h.chord?h.chord+" is now "+n:n+" added",()=>chPut(id,was))}});
+}
+["#chart","#sstage","#rstage"].forEach(q=>ChordPick.on($(q),chFind,chAct));
 $("#minor").checked=false;route();
 </script>
 </body>

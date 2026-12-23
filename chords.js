@@ -70,3 +70,64 @@ function chordStrip(l,s,flat,o){
   if(!anyPic(o))return"";const L=[];(l.match(/\[([^\]]+)\]/g)||[]).forEach(t=>{const n=t.slice(1,-1);if(!CH.test(n)&&!isCh(n))return;const r=tr(n,s,flat);if(L[L.length-1]!==r)L.push(r)});
   return L.map(n=>{const c=chordInfo(n);return '<span class="cp"><b>'+esc(n)+"</b>"+(c&&c.bass?"<i>"+esc(c.bass)+" in the left hand</i>":"")+(c?'<span class="cpp">'+chordPics(c,o)+"</span>":"")+"</span>"}).join("");
 }
+/* ---- Changing a chord in the middle of a song. Hold a chord (or tap it, where a tap does nothing else) to change or delete it; hold a word to add one ---- */
+/* the name a musician would use: Bb and Eb rather than A# and D#, unless the key has that many sharps */
+const niceName=(n,flat)=>flat?n:n.replace(/^(A#|D#|G#(?!m(?!aj)))/,x=>({"A#":"Bb","D#":"Eb","G#":"Ab"}[x]));
+const ChordPick=(()=>{
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e},KB={k:104,g:150,u:160,b:140},NAMES={k:"Piano",g:"Guitar",u:"Ukulele",b:"Bass guitar"};let D=null,T=null,o=null,inst="",since=0,armed=false;
+  function make(){
+    const s=el("style");s.textContent=`#cpk{border:0;border-radius:20px;padding:0;width:min(46rem,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:#fff;color:#1d1713;color-scheme:light;font:500 1rem/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}#cpk[open]{display:flex;flex-direction:column}#cpk::backdrop{background:#0008}#cpk *{box-sizing:border-box}#cpk .top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;padding:.9rem 1rem .7rem;border-bottom:1px solid #d9cfc2}#cpk h2{font:700 1.25rem/1.2 inherit;font-family:inherit;margin:0;flex:1 1 9rem;color:inherit}#cpk .top select{order:3;flex:1 1 100%}#cpk button,#cpk select,#cpk input{font:600 1rem system-ui,sans-serif;min-height:46px;border-radius:12px;border:1.5px solid var(--cpc,#4a2380);background:#fff;color:var(--cpc,#3b1d5c);padding:0 1rem;box-shadow:none;margin:0;width:auto}#cpk button{cursor:pointer}#cpk .go{background:var(--cpc,#4a2380);color:#fff;border-color:var(--cpc,#4a2380)}#cpk .del{background:#b3261e;color:#fff;border-color:#b3261e}#cpk .one{display:flex;flex-direction:column;align-items:center;gap:1rem;padding:1.1rem 1rem 1.2rem}#cpk .acts{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}#cpk .acts button{min-width:7rem;min-height:52px}#cpk .all{overflow-y:auto;padding:.4rem 1rem 1rem;overscroll-behavior:contain}#cpk h3{font:700 .95rem system-ui,sans-serif;margin:.9rem 0 .4rem;color:#6a5b4c}#cpk .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,96px),1fr));gap:.5rem}#cpk .grid button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.25rem;padding:.45rem .3rem;min-height:56px;color:#1d1713;border-color:#d3c6b5}#cpk .grid button.cur{border:3px solid #e8a21f;background:#fff4d6}#cpk .grid b{font:700 1.1rem system-ui,sans-serif;color:#a8410f}#cpk svg{display:block;height:auto;max-width:100%}#cpk form{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem;align-items:center}#cpk input{flex:1 1 8rem;min-width:0;font-weight:500}#cpk .no{color:#b3261e;flex-basis:100%;margin:0}#cpk .no:empty{display:none}#cpk :focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
+#cpt{position:fixed;left:50%;bottom:calc(5.6rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:.8rem;background:#1d1713;color:#fff;border-radius:14px;padding:.5rem .6rem .5rem 1rem;font:600 1rem system-ui,sans-serif;max-width:calc(100vw - 24px);border:1px solid #fff6}#cpt[hidden]{display:none}#cpt button{min-height:42px;border-radius:10px;border:0;background:#fff;color:#1d1713;font:700 1rem system-ui,sans-serif;padding:0 .9rem;box-shadow:none}
+.cph{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}`;document.head.append(s);
+    D=el("dialog");D.id="cpk";D.setAttribute("aria-labelledby","cpkt");document.body.append(D);
+    /* the finger that was holding the chord must not press a button as it lifts */
+    D.addEventListener("pointerdown",()=>{armed=true},true);D.addEventListener("keydown",e=>{armed=true;e.stopPropagation()});D.addEventListener("click",e=>{if(!armed){e.stopPropagation();e.preventDefault();return}if(e.target===D)D.close()},true);
+  }
+  const top=(t,close)=>{const h=el("div","top"),b=el("h2","",t);b.id="cpkt";const x=el("button","",close);x.type="button";x.onclick=()=>D.close();h.append(b,x);return h};
+  const pic=n=>{const c=chordInfo(n),w=el("span");w.innerHTML=c?chordPics(c,{[inst]:1}):"";return w};
+  function ask(){
+    D.replaceChildren(top(o.chord+(o.at?" over \u201c"+o.at+"\u201d":""),"Close"));const b=el("div","one"),p=pic(o.chord);b.append(p);
+    const a=el("div","acts"),c=el("button","go","Change"),d=el("button","del","Delete");c.onclick=list;d.onclick=()=>end(null);a.append(c,d);b.append(a);D.append(b);size();c.focus();
+  }
+  const size=()=>{D.style.setProperty("--kb",KB[inst]+"px");D.style.setProperty("--cw",{k:116,g:92,u:84,b:82}[inst]+"px")};
+  function list(){
+    const h=top(o.chord?"Change "+o.chord+" to\u2026":"Add a chord"+(o.at?" over \u201c"+o.at+"\u201d":""),"Close"),s=el("select");s.setAttribute("aria-label","Show the chords for");Object.entries(NAMES).forEach(([k,n])=>{const x=el("option","",n);x.value=k;s.append(x)});s.value=inst;s.onchange=()=>{inst=s.value;try{localStorage.setItem("cpk:inst",inst)}catch(e){}list()};h.insertBefore(s,h.lastChild);
+    const box=el("div","all"),part=(t,L)=>{if(!L.length)return;const g=el("div","grid");L.forEach(n=>{const b=el("button",n===o.chord?"cur":"");b.type="button";b.append(el("b","",n),pic(n));b.setAttribute("aria-label",n);b.onclick=()=>end(n);g.append(b)});box.append(el("h3","",t),g)};
+    const from=q=>[...Array(12)].map((x,i)=>niceName((o.flat?FL:SH)[(o.key+i)%12]+q,o.flat));
+    part("In this song",[...new Set(o.song)].slice(0,16));part("Major",from(""));part("Minor",from("m"));part("Sevenths",from("7"));
+    const f=el("form"),i=el("input"),b=el("button","go","Use it"),no=el("p","no");i.id="cpki";i.placeholder="Another chord, such as Fmaj7";i.setAttribute("aria-label","Another chord");i.autocomplete="off";i.autocapitalize="off";b.type="submit";no.setAttribute("role","status");
+    f.onsubmit=e=>{e.preventDefault();const v=i.value.trim().replace(/^[a-g]/,x=>x.toUpperCase());if(!CH.test(v)){no.textContent="That isn't a chord name I know. Try something like G, Am or Fmaj7.";return}end(v)};f.append(i,b,no);box.append(f);D.replaceChildren(h,box);size();
+  }
+  function end(n){const q=o;D.close();if(n!==q.chord)q.done(n)}
+  return{
+    /* chord: the present one, or "" to add. at: its word. song: the chords the song uses. key, flat: for the order and the spelling. inst: k g u b. done(name, or null to delete) */
+    open(x){if(!D)make();if(D.open)return;o=x;let s="";try{s=localStorage.getItem("cpk:inst")||""}catch(e){}inst=x.inst||(NAMES[s]?s:"g");armed=false;x.chord?ask():list();D.showModal()},
+    get isOpen(){return!!D&&D.open},
+    say(t,undo){if(!D)make();if(!T){T=el("div");T.id="cpt";T.setAttribute("role","status")}(document.fullscreenElement||document.body).append(T);T.replaceChildren(el("span","",t));if(undo){const b=el("button","","Undo");b.onclick=e=>{e.stopPropagation();T.hidden=true;undo()};T.append(b)}T.hidden=false;clearTimeout(since);since=setTimeout(()=>{T.hidden=true},6000)},
+    /* find(event, tap) says what is under the finger. A hold always opens it; a tap does when find allows it */
+    on(box,find,act){
+      let t=0,fired=false,s=null;const off=()=>{clearTimeout(t);t=0};if(!D)make();box.classList.add("cph");
+      box.addEventListener("pointerdown",e=>{fired=false;off();if(!e.isPrimary||e.button)return;const h=find(e,false);if(!h)return;s=[e.clientX,e.clientY];t=setTimeout(()=>{t=0;fired=true;if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}act(h)},480)});
+      box.addEventListener("pointermove",e=>{if(t&&(!e.isPrimary||Math.hypot(e.clientX-s[0],e.clientY-s[1])>10))off()});["pointerup","pointercancel","pointerleave"].forEach(n=>box.addEventListener(n,off));box.addEventListener("touchstart",e=>{if(e.touches.length>1)off()},{passive:true});box.addEventListener("scroll",off,{passive:true});
+      box.addEventListener("contextmenu",e=>{if(t||fired)e.preventDefault()});
+      box.addEventListener("click",e=>{if(fired){fired=false;e.stopPropagation();e.preventDefault();return}const h=find(e,true);if(h){e.stopPropagation();e.preventDefault();act(h)}},true);
+    }
+  };
+})();
+/* ---- The same change made in the text of a song. A chord is counted from the left of its line ---- */
+const lineChords=l=>[...l.matchAll(/\[([^\]]+)\]/g)].filter(m=>CH.test(m[1]));
+/* one line with its chords in brackets: change or delete chord k, or add one at word w */
+function inlineSet(l,k,name){const m=lineChords(l)[k];return m?l.slice(0,m.index)+(name?"["+name+"]":"")+l.slice(m.index+m[0].length):l}
+function inlineAdd(l,w,name,bare){let n=-1;for(const m of l.matchAll(/\S+/g)){if(bare&&!m[0].replace(/\[[^\]]+\]/g,""))continue;if(++n===w)return l.slice(0,m.index)+"["+name+"]"+l.slice(m.index)}return l+"["+name+"]"}
+/* chords on a line of their own, above the words. Everything else stays where it was */
+const lineToks=(l,from)=>[...l.matchAll(/\S+/g)].filter(m=>m.index>=from&&isCh(m[0]));
+function aboveSet(l,from,k,name){
+  const m=lineToks(l,from)[k];if(!m)return l;const e=CH.test(m[0])?["","",m[0],""]:m[0].match(EDGE),end=e[1].includes("(")&&!e[2].includes("(")&&e[2].endsWith(")")?")":"",to=name?e[1]+name+end+e[3]:"";let rest=l.slice(m.index+m[0].length),d=to.length-m[0].length;
+  if(d<0)rest=rest?" ".repeat(-d)+rest:rest;else if(d>0&&rest){const sp=rest.match(/^ */)[0].length;rest=" ".repeat(Math.max(1,sp-d))+rest.slice(sp)}
+  return(l.slice(0,m.index)+to+rest).trimEnd();
+}
+function aboveAdd(l,col,name){
+  let a=l.slice(0,col),b=l.slice(col);if(b&&b[0]!==" "&&a&&!a.endsWith(" ")){const n=b.search(/ |$/);a+=b.slice(0,n);b=b.slice(n)}else if(b&&b[0]!==" ")return a+name+" "+b;
+  a=a.length<col?a.padEnd(col):a;if(a&&!a.endsWith(" "))a+=" ";const sp=b.match(/^ */)[0].length;return(a+name+(b.trim()?" ".repeat(Math.max(1,sp-name.length))+b.slice(sp):"")).trimEnd();
+}
+/* ---- end of chords ---- */
