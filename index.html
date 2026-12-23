@@ -66,6 +66,28 @@ textarea{width:100%;box-sizing:border-box;min-height:55vh;font:.95rem/1.45 var(-
 .sg{display:inline-block}
 .sg b{display:block;font:600 .92em/1.3 var(--mono);color:var(--chord);padding-right:.5em}
 .rw .sg b{color:inherit;font-weight:700}
+/* chord pictures over the words. Lines wrap between words, so they fit any screen */
+.pw{white-space:normal!important;overflow:visible}
+.pw .pq{display:inline-block;vertical-align:bottom;max-width:100%;margin:0 .35em .15em 0}
+.pw .pr{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.3rem .7rem}
+.pc{display:flex;flex-direction:column;align-items:flex-start;font-family:var(--mono);max-width:100%}
+.pc b{font-weight:700;font-size:.8em;line-height:1.25;color:var(--chord)}.rw .pc b{color:inherit}
+.pc span{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem}
+.pc svg{height:auto;display:block;max-width:100%}.kb{width:var(--kb,150px)}.gt{width:calc(var(--kb,150px)*.5)}.uk{width:calc(var(--kb,150px)*.4)}.bs{width:calc(var(--kb,150px)*.62)}
+.kb{color:inherit}
+#chart.pics{white-space:normal}#chart.pics>div{min-height:.7em}
+/* the bouncing dot */
+#rstage{position:relative}
+#bdot{position:absolute;left:0;top:0;width:.36em;height:.36em;margin:-.18em 0 0 -.18em;border-radius:50%;background:#d4300c;pointer-events:none;z-index:2;will-change:transform}
+.dark #bdot{background:#ffb02e}
+.bnc .rw:not(.c):not(.h){padding-top:.42em}.bnc .it{line-height:1.75}.bnc .sg b,.bnc .pr{padding-bottom:.42em}.bnc :is(.pw,.rw.sgl){padding-top:0!important}
+#shbox{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:1rem;width:min(26rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;box-sizing:border-box}
+#shbox::backdrop{background:#0009}
+#shbox h2{font:600 1.3rem var(--serif);margin:0 0 .4rem}
+#shbox .sw{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.35rem 0;border-top:1px solid var(--line)}
+#shbox .sw button,#shbox select{min-width:4.5rem;min-height:44px}
+#shbox [role=switch][aria-checked=true]{background:var(--accent);color:var(--bg);font-weight:600}
+#shx{width:100%;min-height:48px;margin-top:.8rem}
 #smeter{width:5rem;height:.5rem;background:var(--line);border-radius:4px;overflow:hidden}
 #smeter i{display:block;height:100%;width:0;background:var(--accent)}
 #read{position:fixed;inset:0;z-index:20;background:#fff;color:#000;display:flex;flex-direction:column;color-scheme:light}
@@ -262,7 +284,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 10:10</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 11:00</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -325,6 +347,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <button id="sing" class="go">Sing along</button>
       <button id="cread">Full screen</button>
       <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
+      <button class="shb">Chord pictures and dot</button>
       <button id="copy">Copy chart</button>
       <button id="tidybtn">Clean up and edit lines</button>
       <span id="msg" role="status"></span>
@@ -338,6 +361,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <button id="sskip">Skip</button>
       <select id="smode" aria-label="How to listen"><option value="timed">Timed auto-scroll (no mic)</option><option value="voice">Listen for singing</option><option value="dict">Match the words you sing</option><option value="manual">Pedal or tap only</option></select>
       <button id="sread">Full screen</button>
+      <button class="shb">Chord pictures and dot</button>
       <button id="sperm" hidden>Permissions</button>
       <button id="sclose">Back to chart</button>
     </div>
@@ -403,6 +427,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <button id="rminus" aria-label="Smaller text">A−</button>
     <button id="rplus" aria-label="Larger text">A+</button>
     <button id="rfit">Fit width</button>
+    <button class="shb">Chord pictures and dot</button>
     <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
     <button id="rprev">Back</button>
     <button id="rnext">Skip</button>
@@ -416,11 +441,21 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   <div id="rstage"></div>
 </div>
 
+<dialog id="shbox" aria-labelledby="sht"><h2 id="sht">Chord pictures and dot</h2>
+  <div class="sw"><span id="sh1">Piano chords</span><button data-p="k" role="switch" aria-labelledby="sh1"></button></div>
+  <div class="sw"><span id="sh2">Guitar chords</span><button data-p="g" role="switch" aria-labelledby="sh2"></button></div>
+  <div class="sw"><span id="sh3">Ukulele chords</span><button data-p="u" role="switch" aria-labelledby="sh3"></button></div>
+  <div class="sw"><span id="sh4">Bass guitar tab</span><button data-p="b" role="switch" aria-labelledby="sh4"></button></div>
+  <div class="sw"><label for="shz">Picture size</label><select id="shz"><option value="0">Small</option><option value="1">Medium</option><option value="2">Large</option></select></div>
+  <div class="sw"><span id="sh5">Bouncing dot</span><button data-p="d" role="switch" aria-labelledby="sh5"></button></div>
+  <button id="shx" class="go">Done</button></dialog>
+
 <script src="site.js"></script>
 <script src="pack.js"></script>
 <script src="lengths.js"></script>
 <script src="qr.js"></script>
 <script src="tidy.js"></script>
+<script src="chords.js"></script>
 <script src="live.js"></script>
 <script>
 const DEF=[
@@ -451,6 +486,7 @@ const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 
 const EDGE=/^([(|]*)(.*?)(\|*)$/;
 function tr(tok,s,flat){
+  if(!s)return tok; // in the key it was written in, a chord keeps the name it was given
   if(!CH.test(tok)){const e=tok.match(EDGE);return e[1]+tr(e[2],s,flat)+e[3]}
   const m=tok.match(CH),N=flat?FL:SH;
   return N[(idx(m[1])+s)%12]+m[2]+(m[3]?"/"+(/\d/.test(m[3])?m[3]:N[(idx(m[3])+s)%12]):"");
@@ -565,10 +601,54 @@ document.querySelectorAll(".fsel").forEach(x=>{x.onchange=()=>{
 }});
 /* Fetch all three now, so they still work with no signal */
 if(document.fonts)addEventListener("load",()=>["Playpen Sans","Newsreader","Arimo"].forEach(f=>document.fonts.load('16px "'+f+'"').catch(()=>{})));
+/* ---- What is shown over the words: chord pictures (k piano, g guitar, u ukulele, b bass, z size) and the bouncing dot (d) ---- */
+let SHOW={k:0,g:0,u:0,b:0,z:1,d:0};try{Object.assign(SHOW,JSON.parse(localStorage.getItem("lib:show")||"{}"))}catch(e){}
+const pics=()=>anyPic(SHOW);
+/* A chord line and its lyric line, with each chord's picture above the word it belongs to */
+function picHTML(c,l){
+  const at=[...c.matchAll(/\S+/g)].map(m=>({p:m.index,t:m[0]})),W=[...l.matchAll(/\S+/g)].map(m=>({p:m.index,e:m.index+m[0].length,t:m[0],c:[]})),lead=[],B=[];
+  at.forEach(x=>{const w=W.find(w=>x.p<w.e);if(!w)lead.push(x.t);else w.c.push(x)});
+  const pic=t=>{const n=isCh(t)?t.replace(/^[(|]+|[|]+$/g,""):"",k=n?chordInfo(CH.test(n)?n:t):null;return '<span class="pc"><b>'+esc(t)+"</b>"+(k?"<span>"+chordPics(k,SHOW)+"</span>":"")+"</span>"},box=(c,t)=>'<span class="pq">'+(c.length?'<span class="pr">'+c.map(pic).join("")+"</span>":"")+(t?'<span class="pt">'+esc(t)+"</span>":"")+"</span>";
+  /* the words up to the next chord sit under this one */
+  for(let i=0;i<W.length;){const c=W[i].c.map(x=>x.t),t=[W[i++].t];while(i<W.length&&!W[i].c.length)t.push(W[i++].t);B.push(box(c,t.join(" ")))}if(lead.length)B.push(box(lead,""));
+  return B.join(" ");
+}
+function shApply(){
+  document.documentElement.style.setProperty("--kb",[115,155,215][SHOW.z]+"px");["#read","#sstage"].forEach(q=>$(q).classList.toggle("bnc",!!SHOW.d));
+  document.querySelectorAll("#shbox [data-p]").forEach(b=>{const v=!!SHOW[b.dataset.p];b.setAttribute("aria-checked",v);b.textContent=v?"On":"Off"});$("#shz").value=SHOW.z;
+}
+function shSet(x){Object.assign(SHOW,x);try{localStorage.setItem("lib:show",JSON.stringify(SHOW))}catch(e){}shApply();if(cur>=0&&data.chart){renderChart();if(!$("#stand").hidden)drawStand();if(!$("#read").hidden)buildRead()}}
+document.querySelectorAll(".shb").forEach(b=>{b.onclick=()=>{shApply();$("#shbox").showModal()}});
+document.querySelectorAll("#shbox [data-p]").forEach(b=>{b.onclick=()=>shSet({[b.dataset.p]:SHOW[b.dataset.p]?0:1})});
+$("#shz").onchange=()=>shSet({z:+$("#shz").value});$("#shx").onclick=()=>$("#shbox").close();
+/* the dot lands on each syllable of the line being sung. It keeps to the Pace setting, or to the singing where Lyrich is listening for it */
+let dkey="",dT=0,dpos=null,drun=false;
+function dotFind(){
+  const box=$("#read").hidden?$("#sstage"):$("#rstage"),L=[...box.querySelectorAll(box.id==="sstage"?".it.now":".rw.now:not(.c):not(.h)")],B=box.getBoundingClientRect(),ws=[];let w=null;
+  L.forEach(e=>{const T=document.createTreeWalker(e,4);let n;w=null;while(n=T.nextNode()){if(n.parentNode.closest("b,.c,svg"))continue;for(let i=0;i<n.data.length;i++){if(/\s/.test(n.data[i])){w=null;continue}const g=document.createRange();g.setStart(n,i);g.setEnd(n,i+1);const q=g.getBoundingClientRect();if(!q.width)continue;if(!w){w={t:"",l:q.left,r:q.right,y:q.top,h:q.height};ws.push(w)}w.t+=n.data[i];w.r=Math.max(w.r,q.right)}if(n.parentNode.className==="pt")w=null}});
+  const P=[];ws.forEach(w=>{const n=syll(w.t);for(let j=0;j<n;j++)P.push({x:(w.l+w.r)/2*1+(w.r-w.l)*((j+.5)/n-.5)-B.left+box.scrollLeft,y:w.y-B.top+box.scrollTop,h:w.h})});
+  if(!P.length)return null;let d=$("#bdot");if(d)d.remove();d=document.createElement("i");d.id="bdot";d.setAttribute("aria-hidden","true");d.style.fontSize=Math.min(P[0].h/1.17,90)+"px";box.append(d);return{P,d,box};
+}
+const still0=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
+function dotTick(now){
+  requestAnimationFrame(dotTick);
+  const on=SHOW.d&&!$("#song").hidden&&!($("#read").hidden&&$("#stand").hidden)&&si<sl.length&&(srun||drun),key=on?[cur,si,srun,target,rfs,lfont,innerWidth,$("#read").hidden,$("#rstage").childElementCount].join():"";
+  if(!on){if(dkey){dkey="";dpos=null;const d=$("#bdot");if(d)d.remove()}return}
+  if(key!==dkey||dpos&&!dpos.d.isConnected){if(key!==dkey)dT=now;dkey=key;dpos=dotFind()}
+  if(!dpos)return;const{P,d}=dpos,n=sneed(),paced=srun&&(slisten==="timed"||slisten==="voice"),f=Math.min(1,paced?ssung/n:(now-dT)/n),q=f*P.length,i=Math.min(P.length-1,Math.floor(q)),u=i===P.length-1?0:q-i,a=P[i],b=P[Math.min(i+1,P.length-1)],same=Math.abs(a.y-b.y)<a.h*.5;
+  /* a line taller than the screen moves up as the dot goes down it */
+  if(i!==dpos.i){dpos.i=i;const B=dpos.box;if(a.y+a.h>B.scrollTop+B.clientHeight*.85)B.scrollTo({top:a.y-B.clientHeight*.35,behavior:still0()?"auto":"smooth"})}
+  /* it rests on a syllable for a moment, then hops to the next */
+  const k=Math.max(0,(u-.25)/.75),e=k*k*(3-2*k),still=still0(),s=still?0:e;
+  d.style.transform="translate("+(a.x+(b.x-a.x)*s)+"px,"+(a.y+(b.y-a.y)*s-a.h*.02-(still?0:Math.sin(Math.PI*k)*a.h*(same?.2:.1)))+"px)";
+}
 function renderChart(){
   const s=(target-(data.orig||0)+12)%12,rel=data.minor?(target+3)%12:target,flat=FLATKEYS.includes(rel);
   if(!data.chart){$("#chart").className="empty";$("#chart").style.whiteSpace="normal";$("#chart").textContent="No chart yet. Choose Edit chart and paste yours, with chords above the lyrics.";return}
   $("#chart").className="";$("#chart").style.whiteSpace="";
+  if(pics()){
+    const R=build(data.chart,s,flat),o=[];for(let k=0;k<R.length;k++){const x=R[k],n=R[k+1];if(x.t==="c"){const w=n&&n.t==="l"&&n.s.trim();o.push('<div class="pw">'+picHTML(x.s,w?n.s:"")+"</div>");if(w)k++}else o.push('<div class="'+x.t+'">'+esc(x.s)+"</div>")}
+    $("#chart").className="pics";$("#chart").innerHTML=o.join("");return}
   if(lfont){$("#chart").innerHTML=chartHTML(build(data.chart,s,flat));return}
   $("#chart").innerHTML=build(data.chart,s,flat).map(r=>r.t==="c"?`<span class="c">${esc(r.s)}</span>`:r.t==="h"?`<span class="h">${esc(r.s)}</span>`:esc(r.s)).join("\n");
 }
@@ -935,22 +1015,24 @@ function drawStand(){
   const st=$("#sstage");st.innerHTML="";
   sl.forEach((x,i)=>{
     const p=document.createElement("pre");p.className="it";p.dataset.i=i;
+    if(pics()&&x.c.trim()){p.classList.add("pw");p.innerHTML=picHTML(x.c,x.l);st.appendChild(p);return}
     if(lfont){p.innerHTML=pairHTML(x.c,x.l);st.appendChild(p);return}
     if(x.c.trim()){const a=document.createElement("span");a.className="c";a.textContent=x.c+"\n";p.appendChild(a)}
     p.appendChild(document.createTextNode(x.l));st.appendChild(p);
   });
   smark();
 }
-function closeStand(){sstop();$("#stand").hidden=true;$("#view").hidden=false;$("#tools").hidden=false}
+function closeStand(){drun=false;sstop();$("#stand").hidden=true;$("#view").hidden=false;$("#tools").hidden=false}
 function smark(){
   document.querySelectorAll("#sstage .it").forEach((p,i)=>{
-    p.className="it"+(i<si?" done":i===si?" now":i===si+1?" next":"");if(i!==si)p.style.removeProperty("--p");
+    p.className="it"+(p.classList.contains("pw")?" pw":"")+(i<si?" done":i===si?" now":i===si+1?" next":"");if(i!==si)p.style.removeProperty("--p");
   });
   const e=document.querySelector("#sstage .now"),st=$("#sstage");
   if(e){const a=e.getBoundingClientRect(),b=st.getBoundingClientRect();st.scrollTo({top:st.scrollTop+(a.top-b.top)-st.clientHeight/2+e.clientHeight/2})}
   if(!$("#read").hidden)rmark();
 }
 function sgoTo(i,manual){
+  if(i<sl.length)drun=true;
   ssung=0;squiet=0;slock=performance.now()+350;
   /* after a pedal or a tap only what is sung from then on counts; the last word may already belong to the new line */
   if(manual)sbase=Math.max(sbase,swords-1);
@@ -1105,6 +1187,7 @@ function swordsText(full){
   lastDone=again=true;endCut=swords;clearTimeout(endT);const was=cur;endT=setTimeout(()=>{if(srun&&cur===was&&lastDone)sgoTo(n)},2500);
 }
 document.addEventListener("keydown",e=>{
+  if($("#shbox").open)return;
   if(!$("#read").hidden){
     if(e.key==="Escape"){closeRead();return}
     if(e.key==="+"||e.key==="="){setRfs(rfs*1.15);return}
@@ -1150,8 +1233,9 @@ function buildRead(){
   const mk=(t,cls,i)=>{const d=document.createElement("div");d.className=cls;d.dataset.i=i;d.textContent=t.trimEnd()||"\u00a0";st.appendChild(d)};
   for(let k=0;k<rrows.length;k++){
     const o=rrows[k],nx=rrows[k+1];
+    if(pics()&&o.t==="c"&&o.s.trim()){const two=nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i;mk("","rw pw",o.i);st.lastChild.innerHTML=picHTML(o.s,two?nx.s:"");if(two)k++;continue}
     if(o.t==="c"&&nx&&nx.t==="l"&&o.i>=0&&o.i===nx.i){
-      wrapPair(o.s,nx.s,cols).forEach(p=>{if(lfont&&p[0].trim()){mk("","rw",o.i);st.lastChild.innerHTML=pairHTML(p[0],p[1].trimEnd());return}if(p[0].trim())mk(p[0],"rw c",o.i);mk(p[1],"rw",o.i)});k++;
+      wrapPair(o.s,nx.s,cols).forEach(p=>{if(lfont&&p[0].trim()){mk("","rw sgl",o.i);st.lastChild.innerHTML=pairHTML(p[0],p[1].trimEnd());return}if(p[0].trim())mk(p[0],"rw c",o.i);mk(p[1],"rw",o.i)});k++;
     }else{
       const cls=o.t==="c"?"rw c":o.t==="h"?"rw h":"rw",ps=wrapPair("",o.s,cols);
       if(!ps.length)mk("",cls,o.i);else ps.forEach(p=>mk(p[1],cls,o.i));
@@ -1191,7 +1275,7 @@ function setRfs(v){
 }
 function openRead(){
   if(!data.chart){$("#msg").textContent="Add a chart first.";return}
-  if($("#stand").hidden){sl=standItems();if(!sl.length){$("#msg").textContent="No lyric lines found in this chart.";return}si=0;swords=0;sbase=0}
+  if($("#stand").hidden){sl=standItems();if(!sl.length){$("#msg").textContent="No lyric lines found in this chart.";return}si=0;swords=0;sbase=0;drun=false}
   $("#rmode").value=$("#smode").value;$("#rgo").textContent=$("#sgo").textContent;$("#rstat").textContent=$("#sstatus").textContent;
   $("#read").classList.toggle("nobar",innerHeight<500);$("#read").hidden=false;buildRead();
   try{const r=$("#read").requestFullscreen&&$("#read").requestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(e){}
@@ -1991,6 +2075,7 @@ async function verCheck(asked){
 $("#upd").onclick=()=>{$("#updmsg").textContent="Checking...";verCheck(true)};
 document.addEventListener("visibilitychange",()=>verCheck());setInterval(verCheck,300000);setTimeout(verCheck,1500);
 addEventListener("hashchange",()=>route());
+shApply();requestAnimationFrame(dotTick);
 $("#minor").checked=false;route();
 </script>
 </body>
