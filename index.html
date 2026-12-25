@@ -287,7 +287,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">25 Dec, 07:18</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">25 Dec, 08:08</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -383,7 +383,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <p class="empty">Paste your chart. Put chords on their own line above the lyric, or inline in square brackets such as [Am]. Section names like [Chorus] or Verse 1 stay as headings and are never listened for. Text pasted from Ultimate Guitar or similar sites is tidied automatically: markup such as [ch] and [tab] is removed and the chord spacing is kept. If a line is misread, start it with ^ to force a chord line or \ to force a lyric line. Start a line with ~ to mark it as a note that is shown but never sung.</p>
     <p class="row"><label>Song length <input id="elen" type="number" inputmode="numeric" min="1" max="99" placeholder="?"> minutes</label></p>
     <textarea id="txt" aria-label="Chart text"></textarea>
-    <p class="row"><button id="save" class="go">Save chart</button><button id="edtidy">Clean up and edit lines</button></p>
+    <p class="row"><button id="save" class="go">Save chart</button><button id="edtidy">Clean up and edit lines</button><button id="edyt">Words from YouTube</button><button id="edback" hidden>Put my old chart back</button></p><p id="edsay" class="empty" role="status"></p>
   </div>
 </main>
 
@@ -464,6 +464,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <script src="syll.js"></script>
 <script src="chords.js"></script>
 <script src="live.js"></script>
+<script>const TAB0=window.open.bind(window)</script>
 <script src="wtview.js"></script>
 <script>/* if that file ever fails to arrive, everything else carries on without it */window.WtView=window.WtView||{mount:()=>({layer:{show(){}},conf:{},has:false,rev:"",song(){},line(){},re(){},lite:async()=>[],open(){}}),Layer:()=>({set(){},show(){},line(){}}),arrived:()=>[]}</script>
 <script>
@@ -738,7 +739,7 @@ $("#q").oninput=renderMenu;
 $("#keys").onclick=e=>{const b=e.target.closest("button");if(!b)return;target=+b.dataset.k;if(data.chart){data.last=target;store(cur,data)}fillKeys();renderChart()};
 $("#orig").onchange=()=>{data.orig=+$("#orig").value;store(cur,data);renderChart()};
 $("#minor").onchange=()=>{data.minor=$("#minor").checked;store(cur,data);fillKeys();renderChart()};
-$("#edit").onclick=()=>{const o=$("#ed").hidden;$("#ed").hidden=!o;$("#view").hidden=o;$("#edit").textContent=o?"Close editor":"Edit chart";if(o){$("#txt").value=data.chart||"";$("#minor").checked=!!data.minor}};
+$("#edit").onclick=()=>{const o=$("#ed").hidden;$("#ed").hidden=!o;$("#view").hidden=o;$("#edit").textContent=o?"Close editor":"Edit chart";if(o){$("#txt").value=data.chart||"";$("#minor").checked=!!data.minor;$("#edback").hidden=true;$("#edsay").textContent=""}};
 /* Bulk import: split pasted text or files into songs and match them to the library */
 const nrm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['\u2019`]/g,"").replace(/&/g," and ").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim().replace(/^the /,"");
 let SNORM=[];function reSnorm(){SNORM=SONGS.map(s=>nrm(s[0].replace(/\(.*?\)/g,"")))}reSnorm();
@@ -1989,6 +1990,10 @@ const WTM=WtView.mount({app:"Lyrich",at:window.WT_AT||"https://work.shapeandtell
   key:()=>cur>=0&&!$("#song").hidden&&data.chart?"song:"+SONGS[cur][2]:null,
   song:()=>cur>=0&&data.chart?{key:"song:"+SONGS[cur][2],title:SONGS[cur][0],artist:String(SONGS[cur][1]||"").replace(/^from\s+/i,""),lines:standItems().map(x=>x.l.trim())}:null,
   changed:()=>{$("#wtb").textContent=WTM.has?"Walkthrough: "+(WTM.conf.on?"on":"off"):"Walkthrough";$("#rwt").hidden=!WTM.has;$("#rwt").textContent="Wt: "+(WTM.conf.on?"on":"off");$("#read").classList.toggle("wton",WTM.has&&!!WTM.conf.on)}});
+/* words and chords from under a YouTube video. The finder is a page of its own on Shape and Tell, because that is where the YouTube key is kept, and it hands the words back here */
+{const AT=window.TW_AT||"https://work.shapeandtell.com/words/",HO=new URL(AT).origin,tab=TAB0;let win=null,k="";
+  $("#edyt").onclick=()=>{if(cur<0)return;k="song:"+SONGS[cur][2];const j={t:SONGS[cur][0],a:String(SONGS[cur][1]||"").replace(/^from\s+/i,""),k};win=tab(AT+"#for=lyrich&d="+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(j)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),"_blank");$("#edsay").textContent=win?"It opened in a new tab. If the words don't come back by themselves, copy them there and paste them here.":"Your browser stopped the new tab. Allow pop-ups for this page, then try again."};
+  addEventListener("message",e=>{if(e.origin!==HO||!win||e.source!==win||!e.data)return;if(e.data.tw==="ready")win.postMessage({tw:"hello"},HO);if(e.data.tw==="words"&&typeof e.data.t==="string"){if(cur<0||"song:"+SONGS[cur][2]!==k||$("#ed").hidden){$("#edsay").textContent="";return}const T=$("#txt"),was=T.value;T.value=cleanPaste(e.data.t.slice(0,20000));$("#edsay").textContent="The words are in. Check them, then press Save chart.";$("#edback").hidden=!was.trim();$("#edback").onclick=()=>{T.value=was;$("#edback").hidden=true;$("#edsay").textContent=""};T.scrollIntoView({block:"center"})}})}
 let wtSent="",wtFull=0,wtOpen=true;
 $("#wtb").onclick=()=>{if(!data.chart){$("#msg").textContent="Add a chart first.";return}WTM.open()};
 $("#rwt").onclick=()=>{WTM.conf.on=WTM.conf.on?0:1;try{localStorage.setItem("wtview:Lyrich",JSON.stringify(WTM.conf))}catch(e){}WTM.layer.show(WTM.conf.on);$("#wtb").textContent="Walkthrough: "+(WTM.conf.on?"on":"off");$("#rwt").textContent="Wt: "+(WTM.conf.on?"on":"off");$("#read").classList.toggle("wton",!!WTM.conf.on)};
