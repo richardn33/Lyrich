@@ -144,6 +144,8 @@ button:disabled{opacity:.45;cursor:default}
 #read.dark .rw{color:#fff}
 #read.dark .rw.now{background:#303030;border-left-color:#fff}
 #read.nobar #rbar{display:none}
+/* a Walkthrough (Wt) round the words. Nothing changes unless a song has one */
+#read{--wvbg:#fff}#read.dark{--wvbg:#000}#read.wton #rstage,#read.dark.wton #rstage{background:none;position:relative;z-index:1}#read.wton #rbar{position:relative;z-index:5}#read.wton .rw.now{background:color-mix(in srgb,var(--wvbg) 72%,#8a5bd0 28%)}
 @media (max-height:500px){
   header{padding:.3rem .6rem;gap:.4rem}
   h1{font-size:1rem}
@@ -285,7 +287,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
   </div>
   <div class="row" id="setchips" role="group" aria-label="Set lists" hidden></div>
   <ul id="list"></ul>
-  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">23 Dec, 14:27</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
+  <p class="empty" style="font-size:.8rem;margin-top:1.5rem">Version: <span id="ver">25 Dec, 07:18</span> <button id="upd" style="margin-left:.5rem">Check for update</button> <span id="updmsg" role="status"></span></p>
   <p id="asmrow" class="empty" style="font-size:.8rem"><button id="asmbtn">School assembly</button></p>
   <p id="updbar" hidden><button id="updnow" class="go">Update Lyrich now</button></p>
 </main>
@@ -347,6 +349,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
       <span class="step" role="group" aria-label="Song length"><button id="lless" aria-label="One minute shorter">−</button><span id="lval" role="status"></span><button id="lmore" aria-label="One minute longer">+</button></span>
       <button id="sing" class="go">Sing along</button>
       <button id="cread">Full screen</button>
+      <button id="wtb">Walkthrough</button>
       <select class="fsel" aria-label="Lyric font"><option value="">Font: Standard</option><option value="kids">Font: Primary school</option><option value="smart">Font: Smart</option><option value="arial">Font: Arial</option></select>
       <button class="shb">Chord pictures and dot</button>
       <button id="copy">Copy chart</button>
@@ -435,6 +438,7 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
     <button id="rnext">Skip</button>
     <button id="rsong" hidden>Next song</button>
     <button id="rlive">Stream</button>
+    <button id="rwt" hidden></button>
     <select id="rmode" aria-label="How to listen"><option value="timed">Timed auto-scroll (no mic)</option><option value="voice">Listen for singing</option><option value="dict">Match the words you sing</option><option value="manual">Pedal or tap only</option></select>
     <button id="rperm" hidden>Permissions</button>
     <button id="rgo">Start</button>
@@ -460,6 +464,8 @@ li.ed button.arm{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:
 <script src="syll.js"></script>
 <script src="chords.js"></script>
 <script src="live.js"></script>
+<script src="wtview.js"></script>
+<script>/* if that file ever fails to arrive, everything else carries on without it */window.WtView=window.WtView||{mount:()=>({layer:{show(){}},conf:{},has:false,rev:"",song(){},line(){},re(){},lite:async()=>[],open(){}}),Layer:()=>({set(){},show(){},line(){}}),arrived:()=>[]}</script>
 <script>
 const DEF=[
 ["Fly Me To the Moon","Johnny Mathis"],["Virtual Insanity","Jamiroquai"],["It Must Be Love","Madness"],["Just the Two of Us","Bill Withers"],
@@ -1977,6 +1983,23 @@ function castTick(){
   if(ps!==castPos||beat){castPos=ps;castBeat=now;cast.send("pos",p)}
 }
 setInterval(castTick,120);
+/* Walkthrough: pictures, clips and comments round the words, here and on the audience's phones. Made in the Walkthrough app */
+const WTM=WtView.mount({app:"Lyrich",at:window.WT_AT||"https://work.shapeandtell.com/walkthrough/",back:$("#read"),front:$("#read"),audience:"the audience's phones",
+  spots:w=>w?[["right:1.5%","bottom:4%"],["right:1.5%","top:44%"],["left:1.5%","bottom:4%"],["right:30%","bottom:4%"]]:[["right:3%","bottom:4%"],["left:3%","bottom:4%"],["right:3%","bottom:34%"],["left:3%","bottom:34%"]],
+  key:()=>cur>=0&&!$("#song").hidden&&data.chart?"song:"+SONGS[cur][2]:null,
+  song:()=>cur>=0&&data.chart?{key:"song:"+SONGS[cur][2],title:SONGS[cur][0],artist:String(SONGS[cur][1]||"").replace(/^from\s+/i,""),lines:standItems().map(x=>x.l.trim())}:null,
+  changed:()=>{$("#wtb").textContent=WTM.has?"Walkthrough: "+(WTM.conf.on?"on":"off"):"Walkthrough";$("#rwt").hidden=!WTM.has;$("#rwt").textContent="Wt: "+(WTM.conf.on?"on":"off");$("#read").classList.toggle("wton",WTM.has&&!!WTM.conf.on)}});
+let wtSent="",wtFull=0,wtOpen=true;
+$("#wtb").onclick=()=>{if(!data.chart){$("#msg").textContent="Add a chart first.";return}WTM.open()};
+$("#rwt").onclick=()=>{WTM.conf.on=WTM.conf.on?0:1;try{localStorage.setItem("wtview:Lyrich",JSON.stringify(WTM.conf))}catch(e){}WTM.layer.show(WTM.conf.on);$("#wtb").textContent="Walkthrough: "+(WTM.conf.on?"on":"off");$("#rwt").textContent="Wt: "+(WTM.conf.on?"on":"off");$("#read").classList.toggle("wton",!!WTM.conf.on)};
+function wtTick(){
+  WTM.song();const up=!$("#read").hidden&&!$("#song").hidden;if(up!==wtOpen){wtOpen=up;if(up)WTM.re()}if(WTM.has)WTM.line(up?si:-1);
+  if(!cast){wtSent="";return}if($("#song").hidden||cur<0)return;
+  const id=SONGS[cur][2],tag=id+"|"+WTM.rev,now=Date.now();
+  if(tag!==wtSent){wtSent=tag;if(WTM.has||window.wtHad)WTM.lite().then(items=>{if(cast&&wtSent===tag){window.wtHad=items.length>0;wtFull=now;cast.send("wt",{s:id,items})}})}
+  else if(window.wtHad&&now-wtFull>20000){wtFull=now;cast.again("wt")}
+}
+setInterval(()=>{try{wtTick()}catch(e){}},150);
 function castShow(){
   const up=cast?cast.up():0,on=!!cast;
   $("#livebtn").textContent=on?(up?"\u25cf Streaming live":"\u25cf Streaming: no signal"):"Stream to audience";

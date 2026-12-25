@@ -67,12 +67,12 @@ window.Live = (() => {
     }).catch(() => {});
     // for anyone who joined late through a relay that does not keep the last message
     const again = kind => q = q.then(() => { if (last[kind]) all.forEach(x => x.pub(r + "/" + kind, last[kind], true)); });
-    return { send, again, names: () => all.map((x, i) => [nameOf(RELAYS[i]), x.ok]), of: RELAYS.length, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); x.close(); }); } };
+    return { send, again, names: () => all.map((x, i) => [nameOf(RELAYS[i]), x.ok]), of: RELAYS.length, up: () => all.filter(x => x.ok).length, async stop() { await send("pos", { end: 1 }); await new Promise(z => setTimeout(z, 300)); all.forEach(x => { x.pub(r + "/song", new Uint8Array(0), true); if (last.wt) x.pub(r + "/wt", new Uint8Array(0), true); x.close(); }); } };
   }
   async function watch(code, on, onState) {
     const raw = un64(code); if (raw.length !== 24) throw new Error("link");
     const { aes, room: r } = await keysOf(raw.slice(0, 12)), fp = b64(raw.slice(12)), newest = {}; let q = Promise.resolve();
-    const all = RELAYS.map(u => relay(u, { topics: [r + "/song", r + "/pos"], onState: () => onState && onState(), onMsg: (t, u8) => { if (u8.length < 150) return; q = q.then(async () => {
+    const all = RELAYS.map(u => relay(u, { topics: [r + "/song", r + "/pos", r + "/wt"], onState: () => onState && onState(), onMsg: (t, u8) => { if (u8.length < 150) return; q = q.then(async () => {
       const p = new Uint8Array(await sub.decrypt({ name: "AES-GCM", iv: u8.slice(0, 12) }, aes, u8.slice(12))), pub = p.slice(0, 65), body = p.slice(129);
       if (b64((await sha(pub)).slice(0, 12)) !== fp) return;
       if (!await sub.verify(SIG, await sub.importKey("raw", pub, EC, false, ["verify"]), p.slice(65, 129), body)) return;

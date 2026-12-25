@@ -49,11 +49,12 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
 #adg li{padding:.3rem 0;border-top:1px solid var(--dim)}#adg li:first-child{border-top:0}
 #adg b{display:block}
 @media (max-height:500px){#adg li{padding:.1rem 0}#adg{font-size:.85rem}#ad{padding-top:.3rem;padding-bottom:.3rem;align-items:flex-start}#ad img{height:2.6rem}#adb{flex:0 1 auto}}
+body{position:relative;--wvbg:var(--bg)}header,#ad{position:relative;z-index:5}body.wton #words{position:relative;z-index:1}body.wton{--dim:#4d4d4d}.dark body.wton{--dim:#b9b9b9}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><h1 id="ti">Sing along</h1><span id="st" role="status">Connecting</span><button id="chb" aria-pressed="false" hidden>Chords</button><button id="sm" aria-label="Smaller words">A−</button><button id="lg" aria-label="Larger words">A+</button></header>
+<header><h1 id="ti">Sing along</h1><span id="st" role="status">Connecting</span><button id="chb" aria-pressed="false" hidden>Chords</button><button id="wtb" aria-pressed="true" hidden>Pictures</button><button id="sm" aria-label="Smaller words">A−</button><button id="lg" aria-label="Larger words">A+</button></header>
 <main id="words" hidden></main>
 <main id="wait"><img src="icon-p192.png" alt=""><p id="wt">Connecting...</p><small id="ws">The words will appear here by themselves.</small></main>
 <aside id="ad" aria-label="Richard Navarro: follow and gigs" hidden>
@@ -63,6 +64,8 @@ header button[aria-pressed=true]{background:#fff;color:#45177f}
   <button id="adx" aria-label="Close">×</button>
 </aside>
 <script src="live.js"></script>
+<script src="wtview.js"></script>
+<script>/* if that file ever fails to arrive, everything else carries on without it */window.WtView=window.WtView||{mount:()=>({layer:{show(){}},conf:{},has:false,rev:"",song(){},line(){},re(){},lite:async()=>[],open(){}}),Layer:()=>({set(){},show(){},line(){}}),arrived:()=>[]}</script>
 <script>
 const $ = s => document.querySelector(s);
 let song = null, pos = null, room = null, fs = 1.7, lastHeard = 0, held = 0;
@@ -147,11 +150,16 @@ function adCount(id) {
 $("#adx").onclick = () => adShow(false);
 $("#adt").onclick = () => { adOpen($("#adg").hidden); keepLine(); };
 if (/[?&]ad\b/.test(location.search)) setTimeout(() => adShow(true), 0); // ?ad on the link shows it straight away, to see how it looks
+/* the band's Walkthrough: pictures, clips and comments round the words. Each person can turn it off on their own phone */
+const wtL = WtView.Layer(document.body, document.body); let wt = null, wtFor = "", wtOff = false; try { wtOff = localStorage.getItem("watch:wt") === "0"; } catch (e) {}
+function wtShow(live) { const id = song ? String(song.s).replace(/-\d+$/, "") : "", has = !!(live && wt && wt.s === id && wt.items.length), on = has && !wtOff; $("#wtb").hidden = !has; $("#wtb").setAttribute("aria-pressed", !wtOff); document.body.classList.toggle("wton", on); const k = has ? id + "|" + wt.n : ""; if (k !== wtFor) { wtFor = k; wtL.set(has ? wt.items : []); } wtL.show(on); if (on) wtL.line(pos.i); }
+$("#wtb").onclick = () => { wtOff = !wtOff; try { localStorage.setItem("watch:wt", wtOff ? "0" : "1"); } catch (e) {} wtShow(show()); };
 let shownSong = null, shownAt = -9;
 function heard(d) {
   lastHeard = Date.now();
+  if (d.kind === "wt") { wt = { s: String(d.s), n: d.n, items: WtView.arrived(d.items) }; wtShow(show()); return; }
   if (d.kind === "song") song = d; else pos = d;
-  const live = show(); status();
+  const live = show(); status(); wtShow(live);
   if (!live) { shownSong = null; return; }
   const tag = song.s + "|" + song.n0;
   if (tag !== shownSong) { build(); shownSong = tag; held = 0; shownAt = -9; }
