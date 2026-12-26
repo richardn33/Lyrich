@@ -65,6 +65,7 @@ body{position:relative;--wvbg:var(--bg)}header,#ad{position:relative;z-index:5}b
 </aside>
 <script src="live.js"></script>
 <script src="wtview.js"></script>
+<script src="welcome.js"></script>
 <script>/* if that file ever fails to arrive, everything else carries on without it */window.WtView=window.WtView||{mount:()=>({layer:{show(){}},conf:{},has:false,rev:"",song(){},line(){},re(){},lite:async()=>[],open(){}}),Layer:()=>({set(){},show(){},line(){}}),arrived:()=>[]}</script>
 <script>
 const $ = s => document.querySelector(s);
@@ -117,8 +118,13 @@ function show() {
   $("#ti").textContent = live ? song.t : "Sing along";
   document.documentElement.classList.toggle("dark", !!(pos && pos.d));
   if (!live) $("#wt").textContent = !pos ? (room && room.up() ? "Waiting for the show to start" : "Connecting...") : pos.end ? "That's all for now. Thank you for singing!" : pos.s ? "Here comes the next song..." : "Next song coming up";
+  if (live) sungYet = true;
+  welcome(live);
   return live;
 }
+/* The welcome stays up until this screen has shown its first song. If its file fails to arrive, the plain waiting page does the job */
+let sungYet = false, badLink = false;
+function welcome(live) { if (window.Welcome) Welcome.show(!live && !sungYet && !badLink && Welcome.due(), room && room.up() ? "The words will appear here by themselves" : "Connecting..."); }
 /* The gigs, by date. Each one leaves the list by itself when its day comes */
 const GIGS = [
   ["2026-12-26", "King's Head, Deal (Boxing Day sing-along show)"],
@@ -171,7 +177,7 @@ function status() {
   const s = $("#st"), up = room && room.up(), fresh = Date.now() - lastHeard < 16000;
   s.className = up && fresh && pos && !pos.end ? "on" : "";
   s.textContent = !up ? "Connecting" : !pos || pos.end ? "Waiting" : fresh ? "Live" : "Catching up";
-  if (!pos) show();
+  if (!pos) show(); else welcome(!!(song && !pos.end && pos.s && pos.s === song.s));
 }
 setInterval(status, 2000);
 const size = f => { fs = Math.max(1, Math.min(5, Math.round(fs * f * 100) / 100)); try { localStorage.setItem("watch:fs", fs); } catch (e) {} if (song && shownSong) { build(); mark(true); } };
@@ -186,7 +192,7 @@ awake(); addEventListener("pointerdown", awake); document.addEventListener("visi
 addEventListener("hashchange", () => location.reload());
 (async () => {
   try { room = await Live.watch(location.hash.slice(1), heard, status); status(); }
-  catch (e) { $("#wt").textContent = "This link isn't complete"; $("#ws").textContent = "Scan the code again, or ask for the link."; $("#st").textContent = ""; }
+  catch (e) { badLink = true; welcome(false); $("#wt").textContent = "This link isn't complete"; $("#ws").textContent = "Scan the code again, or ask for the link."; $("#st").textContent = ""; }
 })();
 </script>
 </body>
