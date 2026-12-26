@@ -122,9 +122,15 @@ function show() {
   welcome(live);
   return live;
 }
-/* The welcome stays up until this screen has shown its first song. If its file fails to arrive, the plain waiting page does the job */
-let sungYet = false, badLink = false;
-function welcome(live) { if (window.Welcome) Welcome.show(!live && !sungYet && !badLink && Welcome.due(), room && room.up() ? "The words will appear here by themselves" : "Connecting..."); }
+/* The welcome is up whenever this screen is waiting for a song: before the first one and between every two. Once the show has ended, the plain thank-you page is back.
+   If its file fails to arrive, the plain waiting page does the job. `late` is the 2-second check: a song changing straight into the next one doesn't flash it */
+let sungYet = false, badLink = false, xmas = false;
+function welcome(live, late) {
+  if (!window.Welcome) return;
+  const swap = sungYet && pos && !pos.end && pos.s && !late;
+  xmas = !live && !badLink && Welcome.due() && !(sungYet && pos && pos.end) && (!swap || xmas);
+  Welcome.show(xmas, !(room && room.up()) ? "Connecting..." : sungYet ? "Next song coming up..." : "The words will appear here by themselves", sungYet);
+}
 /* The gigs, by date. Each one leaves the list by itself when its day comes */
 const GIGS = [
   ["2026-12-26", "King's Head, Deal (Boxing Day sing-along show)"],
@@ -177,7 +183,7 @@ function status() {
   const s = $("#st"), up = room && room.up(), fresh = Date.now() - lastHeard < 16000;
   s.className = up && fresh && pos && !pos.end ? "on" : "";
   s.textContent = !up ? "Connecting" : !pos || pos.end ? "Waiting" : fresh ? "Live" : "Catching up";
-  if (!pos) show(); else welcome(!!(song && !pos.end && pos.s && pos.s === song.s));
+  if (!pos) show(); else welcome(!!(song && !pos.end && pos.s && pos.s === song.s), true);
 }
 setInterval(status, 2000);
 const size = f => { fs = Math.max(1, Math.min(5, Math.round(fs * f * 100) / 100)); try { localStorage.setItem("watch:fs", fs); } catch (e) {} if (song && shownSong) { build(); mark(true); } };
