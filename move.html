@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Move to the new Lyrich</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:500 18px/1.5 system-ui,sans-serif;padding:20px;box-sizing:border-box}main{max-width:28rem}h1{font-size:1.6rem;margin:0 0 .5rem}p{margin:0 0 1rem}button{font:700 1.05rem system-ui,sans-serif;min-height:52px;width:100%;border:0;border-radius:6px;background:#5B2A9D;color:#fff;cursor:pointer}</style></head>
+<body><main><h1>Move to the new Lyrich</h1><p id="s" role="status">Looking for your songs...</p><button id="b" hidden>Send them to the new Lyrich</button></main>
+<script>
+/* hands this device's songs to the new Lyrich, and to no other site. Nothing here is changed or deleted */
+(async () => {
+  const s = document.getElementById("s"), b = document.getElementById("b"), LOCAL = location.hostname === "localhost", NEW = LOCAL ? new URLSearchParams(location.search).get("to") || "http://localhost:8822/lyrich/" : "https://songlodge.shapeandtell.com/lyrich/", TO = new URL(NEW).origin;
+  const ls = {}; let n = 0, sets = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^(?:lib:[\w:-]{1,40}|font|rfs|theme|rdark|wtview:Lyrich)$/.test(k)) continue; ls[k] = localStorage.getItem(k); if (/^lib:\d+$/.test(k)) try { if (JSON.parse(ls[k]).chart) n++; } catch (e) {} } try { sets = JSON.parse(ls["lib:sets"] || "[]").length; } catch (e) {}
+  const wt = await new Promise(ok => { const r = indexedDB.open("wtview", 1); r.onupgradeneeded = () => r.result.createObjectStore("w"); r.onerror = () => ok([]); r.onsuccess = () => { const o = [], t = r.result.transaction("w").objectStore("w").openCursor(); t.onerror = () => ok(o); t.onsuccess = () => { const c = t.result; if (!c) { ok(o); return; } if (/^song:/.test(c.key)) o.push([c.key, c.value]); c.continue(); }; }; }).catch(() => []);
+  const what = n + (n === 1 ? " song" : " songs") + " with charts" + (sets ? " and " + sets + (sets === 1 ? " set list" : " set lists") : "");
+  s.textContent = n ? "Found " + what + " on this device." : "There are no songs saved in this browser. If you use Lyrich in another browser, or as an app, open this page there.";
+  let to = window.opener, done = false; b.hidden = !n || !!to;
+  addEventListener("message", e => { if (!to || e.source !== to || e.origin !== TO || !e.data) return; if (e.data.lyrich === "got") { done = true; b.hidden = true; s.textContent = "Sent " + what + ". They're in the new Lyrich now, and they're still here too. You can close this page."; if (window.opener) setTimeout(() => close(), 1500); } else if (e.data.lyrich === "ask" && !done) to.postMessage({ lyrich: "songs", ls, wt }, TO); });
+  b.onclick = () => { to = window.open(NEW + "#bring", "_blank"); s.textContent = to ? "Sending " + what + "..." : "Your browser stopped the new tab. Allow pop-ups for this page, then try again."; };
+})();
+</script></body></html>
