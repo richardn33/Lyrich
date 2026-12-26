@@ -29,7 +29,8 @@ const sv=$("#setstart").parentNode;sv.className="act";cut("#setstart",1);M.make(
 const keys=$("#keys"),row=$("#sing").parentNode,S=act(keys),lab=[...row.querySelectorAll("label")];S.append(cut("#sing",1),cut("#cread"));
 const K=M.make({label:"Key",icon:"key",into:S,title:"Key",items:[[keys,"","Play it in"],[wrap("two",...lab),"","The chart was written in"]]}),kn=()=>{const b=keys.querySelector(".on");K.name(b?"Key: "+b.textContent:"Key")};new MutationObserver(kn).observe(keys,{childList:true});kn();
 M.make({label:"Look",icon:"size",into:S,items:[[wrap("pair",$("#sm"),$("#lg")),"","Size of the words"],[row.querySelector(".fsel"),"","Lettering"],[row.querySelector(".shb"),"chord","Piano, guitar, ukulele and bass shapes, and the bouncing dot"]]});
-M.make({label:"Chart",icon:"text",into:S,right:true,items:[["#tidybtn","tidy","Take out what isn't sung, or fix a line"],["#copy","copy","Copy the words and chords in this key"],["#wtb","walk","Pictures and videos that move behind the words"],[row.querySelector(".step"),"","How long the song lasts"]]});
+M.make({label:"Chart",icon:"text",into:S,right:true,items:[["#tidybtn","tidy","Take out what isn't sung, or fix a line"],["#copy","copy","Copy the words and chords in this key"],[row.querySelector(".step"),"","How long the song lasts"]]});
+S.append(cut("#wtb"));
 /* the full screen, used on stage: how it looks goes in a menu, and what is needed while playing stays out */
 const R=$("#read"),rd=$("#rdark");M.make({label:"Look",icon:"size",before:rd,host:R,stay:["#rdark"],items:[[wrap("pair",$("#rminus"),$("#rplus")),"","Size of the words"],["#rfit","full","As big as the screen allows"],["#rdark","design","Swap the words and the background"],[$("#rbar .fsel"),"","Lettering"],[$("#rbar .shb"),"chord","Chord shapes and the bouncing dot"],["#rwt","walk","Turn the moving pictures on or off"]]});
 })();
